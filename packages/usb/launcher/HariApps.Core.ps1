@@ -242,7 +242,7 @@ function Get-OnlineInstaller {
 # Items: array of Get-AppAction results the user selected. Returns step results; -DryRun runs nothing.
 function Invoke-InstallPlan {
     param([Parameter(Mandatory)]$Actions, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$StickRoot,
-          [string[]]$Select = @(), [switch]$DryRun, [scriptblock]$Runner, [scriptblock]$Pump = { },
+          [string[]]$Select = @(), [switch]$DryRun, [switch]$AllowUnsigned, [scriptblock]$Runner, [scriptblock]$Pump = { },
           [scriptblock]$OnlineGetter, [scriptblock]$AfterInstall, [scriptblock]$Say = { param($t) })
     $results = @()
     foreach ($a in @($Actions)) {
@@ -260,6 +260,16 @@ function Invoke-InstallPlan {
                 $results += [pscustomobject]$res; continue
             }
             Write-HariLog "$($a.Name): sha256 verified ($($h.Actual.Substring(0,12))...)"
+            if ($AllowUnsigned) { Write-HariLog "$($a.Name): signature check SKIPPED (-AllowUnsigned, development only)" }
+            else {
+                $sg = Test-SignedRelease -StickRoot $StickRoot -App $app
+                if (-not $sg.Ok) {
+                    $res.Result = 'REFUSED'; $res.Detail = $sg.Reason
+                    Write-HariLog "$($a.Name): REFUSED, $($sg.Reason)"; & $Say "$($a.Name): refused, $($sg.Reason)"
+                    $results += [pscustomobject]$res; continue
+                }
+                Write-HariLog "$($a.Name): update signature verified"
+            }
         } else {
             if ($DryRun) { $path = '(would download ' + $a.OnlineVersion + ' from GitHub and verify sha512)' }
             else {
@@ -302,3 +312,83 @@ function Get-HariAppsState {
     }
 }
 
+
+# ---------- signed update manifest (Ed25519, same scheme as hari-app-kit packages/updater) ----------
+# PowerShell 5.1 has no Ed25519, so a small verify-only implementation (RFC 8032, BigInteger) is compiled on first use.
+$script:HariUpdatePublicKey = 'Y/rJhgXZYdwZXlD61wkPaMfRUDy1VGqJLb4DP7NfGF4='
+if (-not ('HariEd25519' -as [type])) {
+Add-Type -TypeDefinition @'
+using System; using System.Numerics; using System.Security.Cryptography;
+public static class HariEd25519 {
+  static readonly BigInteger P = BigInteger.Pow(2, 255) - 19;
+  static readonly BigInteger L = BigInteger.Pow(2, 252) + BigInteger.Parse("27742317777372353535851937790883648493");
+  static BigInteger Mod(BigInteger a) { BigInteger r = a % P; return r.Sign < 0 ? r + P : r; }
+  static BigInteger Inv(BigInteger a) { return BigInteger.ModPow(Mod(a), P - 2, P); }
+  static readonly BigInteger D = Mod(-121665 * Inv(121666));
+  static readonly BigInteger I = BigInteger.ModPow(2, (P - 1) / 4, P);
+  static BigInteger FromLE(byte[] b) { byte[] t = new byte[b.Length + 1]; Array.Copy(b, t, b.Length); return new BigInteger(t); }
+  static BigInteger[] Add(BigInteger[] a, BigInteger[] b) {
+    BigInteger A = Mod((a[1] - a[0]) * (b[1] - b[0])), B = Mod((a[1] + a[0]) * (b[1] + b[0]));
+    BigInteger C = Mod(2 * a[3] * b[3] * D), Dd = Mod(2 * a[2] * b[2]);
+    BigInteger E = B - A, F = Dd - C, G = Dd + C, H = B + A;
+    return new BigInteger[] { Mod(E * F), Mod(G * H), Mod(F * G), Mod(E * H) };
+  }
+  static BigInteger[] Mul(BigInteger s, BigInteger[] pt) {
+    BigInteger[] q = new BigInteger[] { 0, 1, 1, 0 };
+    while (s > 0) { if (!s.IsEven) q = Add(q, pt); pt = Add(pt, pt); s >>= 1; }
+    return q;
+  }
+  static BigInteger[] Decode(byte[] s) {
+    if (s.Length != 32) return null;
+    byte[] yb = (byte[])s.Clone(); int sign = (yb[31] >> 7) & 1; yb[31] &= 0x7f;
+    BigInteger y = FromLE(yb); if (y >= P) return null;
+    BigInteger x2 = Mod((y * y - 1) * Inv(D * y * y + 1));
+    BigInteger x = BigInteger.ModPow(x2, (P + 3) / 8, P);
+    if (Mod(x * x - x2) != 0) x = Mod(x * I);
+    if (Mod(x * x - x2) != 0) return null;
+    if (x.IsZero && sign == 1) return null;
+    if ((x.IsEven ? 0 : 1) != sign) x = P - x;
+    return new BigInteger[] { x, y, 1, Mod(x * y) };
+  }
+  public static bool Verify(byte[] pub, byte[] msg, byte[] sig) {
+    try {
+      if (pub == null || sig == null || sig.Length != 64) return false;
+      BigInteger[] A = Decode(pub); byte[] rb = new byte[32]; Array.Copy(sig, rb, 32); BigInteger[] R = Decode(rb);
+      if (A == null || R == null) return false;
+      byte[] sb = new byte[32]; Array.Copy(sig, 32, sb, 0, 32); BigInteger s = FromLE(sb); if (s >= L) return false;
+      byte[] buf = new byte[64 + msg.Length]; Array.Copy(sig, buf, 32); Array.Copy(pub, 0, buf, 32, 32); Array.Copy(msg, 0, buf, 64, msg.Length);
+      BigInteger h = FromLE(SHA512.Create().ComputeHash(buf)) % L;
+      BigInteger[] By = Decode(new byte[] { 0x58,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66,0x66 });
+      BigInteger[] lhs = Mul(s, By); BigInteger[] rhs = Add(R, Mul(h, A));
+      return Mod(lhs[0] * rhs[2] - rhs[0] * lhs[2]) == 0 && Mod(lhs[1] * rhs[2] - rhs[1] * lhs[2]) == 0;
+    } catch { return false; }
+  }
+}
+'@ -ReferencedAssemblies System.Numerics
+}
+
+# True only for a valid signature over exactly these manifest bytes. Never throws.
+function Test-HariManifestSignature([string]$ManifestPath, [string]$SigPath, [string]$PublicKey = $script:HariUpdatePublicKey) {
+    try {
+        $msg = [IO.File]::ReadAllBytes($ManifestPath)
+        $sig = [Convert]::FromBase64String(([IO.File]::ReadAllText($SigPath)).Trim())
+        return [HariEd25519]::Verify([Convert]::FromBase64String($PublicKey), $msg, $sig)
+    } catch { return $false }
+}
+
+# The signed manifest must (1) verify, (2) name this installer, (3) carry this installer's sha512, (4) be the offered version.
+function Test-SignedRelease {
+    param([Parameter(Mandatory)][string]$StickRoot, [Parameter(Mandatory)]$App)
+    if (-not ($App.PSObject.Properties['signature'] -and $App.signature)) { return [pscustomobject]@{ Ok = $false; Reason = 'no update signature on the stick' } }
+    $mf = Join-Path $StickRoot $App.signature.manifest; $sf = Join-Path $StickRoot $App.signature.sig
+    if (-not (Test-Path -LiteralPath $mf) -or -not (Test-Path -LiteralPath $sf)) { return [pscustomobject]@{ Ok = $false; Reason = 'signed manifest or signature file missing' } }
+    if (-not (Test-HariManifestSignature $mf $sf)) { return [pscustomobject]@{ Ok = $false; Reason = 'update signature does not verify with the Hari public key' } }
+    $txt = Get-Content -LiteralPath $mf -Raw
+    $ver = [regex]::Match($txt, '(?m)^version:\s*[''"]?([^\s''"]+)').Groups[1].Value
+    if ($ver -ne $App.version) { return [pscustomobject]@{ Ok = $false; Reason = "signed version ($ver) differs from the offered version ($($App.version))" } }
+    $inst = Join-Path $StickRoot $App.file
+    $sha = [System.Security.Cryptography.SHA512]::Create(); $fs = [IO.File]::OpenRead($inst)
+    try { $b64 = [Convert]::ToBase64String($sha.ComputeHash($fs)) } finally { $fs.Dispose(); $sha.Dispose() }
+    if ($txt -notmatch [regex]::Escape($b64)) { return [pscustomobject]@{ Ok = $false; Reason = 'installer sha512 is not in the signed manifest' } }
+    [pscustomobject]@{ Ok = $true; Reason = '' }
+}

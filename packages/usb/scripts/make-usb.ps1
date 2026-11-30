@@ -6,12 +6,13 @@
 param(
     [Parameter(Mandatory)][string]$Target,
     [switch]$DryRun,
-    [string]$PcmDist = 'C:\Developer\Projects\_wt\pcm-shell\dist',
-    [string[]]$HariAiDist = @('C:\Developer\Projects\_wt\hariai-update\win\dist', 'C:\Developer\Projects\_wt\hariai-int\win\dist'),
-    [string]$PcmGuides = 'C:\Developer\Projects\_wt\pcm-guides\docs\guide',
-    [string]$HariAiGuides = 'C:\Developer\Projects\_wt\hariai-guides\docs\guide',
-    [string]$IconFile = 'C:\Developer\Projects\_wt\pcm-shell\build\brand\icon.ico',
+    [string]$PcmDist = 'G:\Developer\Projects\_wt\pcm-shell\dist',
+    [string[]]$HariAiDist = @('G:\Developer\Projects\_wt\hariai-update\win\dist', 'G:\Developer\Projects\_wt\hariai-int\win\dist'),
+    [string]$PcmGuides = 'G:\Developer\Projects\_wt\pcm-guides\docs\guide',
+    [string]$HariAiGuides = 'G:\Developer\Projects\_wt\hariai-guides\docs\guide',
+    [string]$IconFile = 'G:\Developer\Projects\_wt\pcm-shell\build\brand\icon.ico',
     [switch]$IncludePortable,
+    [switch]$AllowUnsigned,   # development only: allow a build without a verified .sig (the launcher will still refuse it)
     [int]$HeadroomMB = 50
 )
 $ErrorActionPreference = 'Stop'
@@ -41,9 +42,9 @@ function Find-Build([string[]]$Dirs, [string]$Pattern) {
 }
 $apps = @(
     @{ id = 'pc-manager'; name = 'PC Manager'; uninstallName = 'PC Manager'; exe = 'PC Manager.exe'; repo = 'builtby-hariAI/PC-Manager'
-       build = (Find-Build @($PcmDist) '^PC-Manager-Setup-(.+)\.exe$'); optional = $false }
+       build = (Find-Build @($PcmDist) '^PC-Manager-Setup-(.+)\.exe$'); optional = $false; signature = $null }
     @{ id = 'hariai'; name = 'HariAI'; uninstallName = 'HariAI'; exe = 'HariAI.exe'; repo = 'builtby-hariAI/HariAI'
-       build = (Find-Build $HariAiDist '^HariAI-Setup-(.+)\.exe$'); optional = $true }
+       build = (Find-Build $HariAiDist '^HariAI-Setup-(.+)\.exe$'); optional = $true; signature = $null }
 )
 
 # ---- plan: list of (source, relative destination) ----
@@ -54,11 +55,17 @@ foreach ($a in $apps) {
     if (-not $b) { continue }
     Add-Copy $b.File.FullName ('Windows\' + $b.File.Name)
     foreach ($extra in 'latest.yml', 'beta.yml') {
-        # only a manifest that belongs to this app's version
+        # only a manifest that belongs to this app's version; its .sig travels with it (the signature is over the manifest bytes)
         $p = Join-Path $b.Dir $extra
-        if ((Test-Path -LiteralPath $p) -and ((Get-Content -LiteralPath $p -Raw) -match [regex]::Escape($b.File.Name))) { Add-Copy $p ('Windows\' + $a.id + '-' + $extra) }
+        if ((Test-Path -LiteralPath $p) -and ((Get-Content -LiteralPath $p -Raw) -match [regex]::Escape($b.File.Name))) {
+            Add-Copy $p ('Windows\' + $a.id + '-' + $extra)
+            if (Test-Path -LiteralPath "$p.sig") {
+                Add-Copy "$p.sig" ('Windows\' + $a.id + '-' + $extra + '.sig')
+                if (-not $a.signature -and (Test-HariManifestSignature $p "$p.sig")) { $a.signature = @{ manifest = 'Windows/' + $a.id + '-' + $extra; sig = 'Windows/' + $a.id + '-' + $extra + '.sig' } }
+                elseif (-not (Test-HariManifestSignature $p "$p.sig")) { Write-Warning "$extra.sig does not verify with the Hari public key; not listing it as signed" }
+            }
+        }
     }
-    foreach ($sig in Get-ChildItem -LiteralPath $b.Dir -File -Filter '*.sig' -ErrorAction SilentlyContinue) { Add-Copy $sig.FullName ('Windows\' + $sig.Name) }
     if ($IncludePortable) {
         foreach ($pt in Get-ChildItem -LiteralPath $b.Dir -File -Filter '*-portable.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [regex]::Escape($b.Version) }) { Add-Copy $pt.FullName ('Windows\' + $pt.Name) }
     }
@@ -154,6 +161,8 @@ foreach ($a in $apps) {
         $sha = Get-FileSha256 $b.File.FullName
         $entry.version = $b.Version; $entry.file = 'Windows/' + $b.File.Name; $entry.sha256 = $sha; $entry.size = $b.File.Length
         $sumLines += ('{0}  {1}' -f $sha, $b.File.Name)
+        if ($a.signature) { $entry.signature = [ordered]@{ manifest = $a.signature.manifest; sig = $a.signature.sig; publicKey = $script:HariUpdatePublicKey } }
+        elseif (-not $AllowUnsigned) { throw "$($a.name) $($b.Version) has no verified update signature (beta.yml.sig / latest.yml.sig). Sign the release first, or pass -AllowUnsigned for a development stick." }
     } else { $entry.version = $null; $entry.file = $null; $entry.sha256 = $null; $entry.size = 0 }
     $manifestApps += [pscustomobject]$entry
 }
