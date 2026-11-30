@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/builtby-hariAI/hari-app-kit/security/advisories/new
+    about: Do not open a public issue for security problems. See SECURITY.md.
+  - name: Read the docs first
+    url: https://github.com/builtby-hariAI/hari-app-kit/blob/main/README.md
+    about: README, docs/ARCHITECTURE.md, docs/STATUS.md and spec/README.md
