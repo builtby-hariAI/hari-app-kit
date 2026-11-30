@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Built by Hari - MIT License -->
+<!-- Run: python -I -m http.server --bind 127.0.0.1   (from the kit root), then open /packages/ui/demo.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Built by Hari UI demo</title>
+<link rel="stylesheet" href="theme/hari-signature.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div><h1 class="ttl">UI demo</h1><p class="sub">Hari Signature theme, offline, sample data</p></div>
+    <div class="chips" role="toolbar" aria-label="Demo controls">
+      <button class="btn2" data-go="firstrun" type="button">First run</button>
+      <button class="btn2" data-go="settings" type="button">Settings</button>
+      <label class="chip"><input type="checkbox" id="gm"> Game Mode</label>
+      <button class="btn2" id="theme" type="button">Toggle theme</button>
+      <span id="badge"></span>
+    </div>
+  </div>
+  <div class="card sheet">
+    <div class="ch-h"><b>Chart helper</b><span class="lab">Line with soft fill, on a .sheet card</span></div>
+    <svg class="chart" id="chart" viewBox="0 0 520 150" role="img" aria-label="Sample line chart rising from 31 to 74"></svg>
+  </div>
+  <main id="stage"></main>
+</div>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

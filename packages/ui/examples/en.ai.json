@@ -1,0 +1,14 @@
+{
+  "settings.tab.ai": "AI",
+  "ai.neverAuto": "The AI never starts by itself. It wakes only when you tap, type or start it, and unloads after a while idle.",
+  "ai.model.none": "No model installed yet.",
+  "ai.voice": "Voice",
+  "ai.voice.hint": "Push to talk. The assistant only speaks back after you spoke.",
+  "ai.setup": "Set up the assistant's brain?",
+  "ai.setup.body": "{app} has a built-in assistant that runs on this computer. It needs a one-time model download. You can do it now or any time from Settings > AI.",
+  "ai.setup.point1": "Works offline after the download",
+  "ai.setup.point2": "No account, nothing sent to the cloud",
+  "ai.setup.point3": "Never starts by itself",
+  "ai.setup.yes": "Set it up now",
+  "ai.setup.no": "Not now"
+}
