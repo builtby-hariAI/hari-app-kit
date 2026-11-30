@@ -1,0 +1,43 @@
+<!-- Built by Hari - MIT License -->
+# Using the kit in an app
+
+An app does not depend on the kit over the network. It **vendors** a tagged kit version: a copy of the packages it needs, checked in under `vendor/hari-app-kit/`, with a note of the exact kit commit.
+
+## 1. Pick a version
+
+In a checkout of `hari-app-kit`, check out a tag (or the commit you want) with a clean tree:
+
+```powershell
+git -C C:\Developer\Projects\hari-app-kit checkout v0.3.0
+```
+
+## 2. Copy the packages you need
+
+```powershell
+C:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target C:\Developer\Projects\my-app `
+  -Packages ui,updater,local-api-base -Spec
+```
+
+- `-Packages` takes folder names from `packages/` (`ui`, `updater`, `local-api-base`, `nearby`, `face`, `brand`, `electron-builder-base`). Add `-Spec` for the formats and fixtures.
+- Only tracked files are copied. Old copies of the same folders are replaced, nothing else in the app is touched.
+- `vendor/hari-app-kit/KIT-VERSION.json` records the commit, tag, packages and date. Commit that file with the copy.
+- `-WhatIf` shows what would happen. A dirty kit checkout is refused (the recorded commit would be a lie) unless `-Force`.
+
+## 3. Use it
+
+Point `package.json` at the vendored copy, for example:
+
+```json
+"dependencies": { "@builtby-hari/updater": "file:vendor/hari-app-kit/packages/updater" }
+```
+
+Browser code links the files directly, for example `vendor/hari-app-kit/packages/ui/theme/hari-signature.css`. The README table lists what each package does and how to call it.
+
+## 4. Update later
+
+Check out the newer tag in the kit, run the same command again, review the diff in the app (`git diff vendor/`), run the app's tests, commit. Never edit files under `vendor/`: fix them in the kit and re-vendor, so every app stays on a known kit version.
+
+## Before you ship
+
+- Updates must be signed: generate the key once, embed the public key, sign each release. See [UPDATE-SIGNING.md](UPDATE-SIGNING.md).
+- Run `npm test` and `scripts/scan.ps1` in the app.

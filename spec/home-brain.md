@@ -1,7 +1,7 @@
 <!-- Built by Hari - MIT License -->
 # Home brain: request and stream protocol (spec 1)
 
-A paired device (usually a phone) asks the **hub's model** to answer, and gets the answer streamed back. Fixture: `fixtures/home-brain.json`. Everything here is a **spec addition**; the prototype sync code does not do it yet.
+A paired device (usually a phone) asks the **hub's model** to answer, and gets the answer streamed back. Fixture: `fixtures/home-brain.json`. It has **two transports** that share the same rules: the **HTTP transport**, implemented in HariAI `win/services/brain` (feat/home-brain, used by the phone page and simple clients), and the **sync-session transport**, the same exchange inside the encrypted frames of the sync protocol, for paired Apple and Windows apps (**spec addition**, not implemented yet).
 
 ## Rules
 
@@ -13,7 +13,27 @@ A paired device (usually a phone) asks the **hub's model** to answer, and gets t
 6. One request at a time per peer (`busy` otherwise). Limits: whole request at most 1 MiB, at most 200 messages, `max_tokens` at most 32768.
 7. The hub does not log prompts or answers.
 
-## Messages
+## HTTP transport (implemented)
+
+Source of truth: `win/services/brain/index.js` in HariAI. Fixture block: `http` in `fixtures/home-brain.json`.
+
+- **Binding:** the Tailscale IP only (found with `tailscale status --json`), plus the private LAN IP only when "LAN mode" is on. Wildcard addresses (`0.0.0.0`, `::`) are refused. If Tailscale is not running the server does not start. Default port **47822**. Sources other than loopback, Tailscale or (LAN mode) private ranges are dropped. Loopback is allowed so `tailscale serve` can front it with HTTPS (browsers only allow the microphone on HTTPS).
+- **Host header** is checked against an allow-list (Tailscale name and the bound addresses) when one is set: `421 bad_host`.
+- **Pairing:** the host shows a **6-digit code** (`startPairing()`): valid 2 minutes, one use, burned after 5 wrong tries, 10 pair attempts per minute per address. `POST /api/pair` with `{"code":"123456","name":"phone"}` returns `{"token","id"}`. The token is 32 random bytes in base64url, shown once. The host stores only its SHA-256 hash (`<dataDir>/brain/devices.json`, owner-only) with the device name (at most 40 characters of `[\w .-]`). Wrong code: `403 bad_code`.
+- **Auth:** every other call needs `Authorization: Bearer <token>`, else `401 not_paired`.
+- `GET /api/status` returns `{"ok":true,"device":"phone","model":"example-model:8b"}` (`model` is `null` if unknown). This is the HTTP form of the capability query below.
+- `POST /api/chat` with `{"messages":[{"role":"user","content":"hi"}]}` answers `200` as **NDJSON** (`application/x-ndjson`): zero or more `{"token":"Par"}` lines, then exactly one `{"done":true}` or `{"error":"<code>"}`. There is no system prompt, persona or model choice on this transport; the host decides.
+- **Limits:** body at most 64 KB, 1 to 40 messages, each `content` a string of at most 8000 characters, roles `user` or `assistant`, the last one `user`; 20 chats per minute per device (`429 rate_limited` with `Retry-After`), 2 streams at once (`429 busy`).
+- **Refusals** (checked before every call and again for every token of a stream): `503 app_closed` when HariAI is closed, `503 game_mode` while Game Mode is on. A stream cut by either sends `{"error":"game_mode"}` or `{"error":"app_closed"}` and stops. A model failure sends `{"error":"model_error"}`.
+- **HTTP error names:** `app_closed`, `game_mode`, `not_paired`, `bad_code`, `rate_limited`, `busy`, `bad_messages`, `too_large`, `bad_json`, `bad_host`, `not_found`, `method`, `server_error`, `model_error`.
+- Name mapping to the sync-session transport: `app_closed` is `not_open`, `bad_messages` and `bad_json` are `bad_request`, `model_error` is `internal`. The static phone page is served from `/` with a strict CSP.
+- No prompts or answers are logged. Unpair removes the device hash.
+
+## Capability query
+
+`caps` / `caps-r` are defined in [device-roles.md](device-roles.md) and [messages.schema.json](messages.schema.json); they ride on the sync session. Over HTTP, `GET /api/status` is the small equivalent. A host that implements the sync session answers `caps` with `brain.serving` false whenever Game Mode is on, no model is loaded, or HariAI is closed.
+
+## Messages (sync-session transport)
 
 All are JSON inside encrypted frames. Shapes: [messages.schema.json](messages.schema.json).
 

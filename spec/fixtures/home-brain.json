@@ -1,38 +1,374 @@
 {
   "spec": 1,
   "capabilities": [
-    { "t": "caps" },
-    { "t": "caps-r", "spec": 1, "role": "hub", "app_version": "0.1.0", "brain": { "serving": true, "models": ["example-model:8b"], "busy": false }, "game_mode": false, "features": ["memory", "notes", "settings", "brain", "voice"] }
+    {
+      "t": "caps"
+    },
+    {
+      "t": "caps-r",
+      "spec": 1,
+      "role": "hub",
+      "app_version": "0.1.0",
+      "brain": {
+        "serving": true,
+        "models": [
+          "example-model:8b"
+        ],
+        "busy": false
+      },
+      "game_mode": false,
+      "features": [
+        "memory",
+        "notes",
+        "settings",
+        "brain",
+        "voice"
+      ]
+    }
   ],
   "exchanges": [
-    { "name": "streamed answer",
+    {
+      "name": "streamed answer",
       "outcome": "ok",
       "messages": [
-        { "dir": "c2s", "m": { "t": "brain-req", "id": "r1", "messages": [{ "role": "user", "content": "What is the capital of France?" }], "max_tokens": 256, "stream": true } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r1", "ev": "start", "model": "example-model:8b" } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r1", "ev": "delta", "text": "Paris" } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r1", "ev": "delta", "text": " is the capital." } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r1", "ev": "stop", "stop_reason": "end_turn", "usage": { "input_tokens": 14, "output_tokens": 6 } } }
-      ] },
-    { "name": "refused while Game Mode is on",
+        {
+          "dir": "c2s",
+          "m": {
+            "t": "brain-req",
+            "id": "r1",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France?"
+              }
+            ],
+            "max_tokens": 256,
+            "stream": true
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r1",
+            "ev": "start",
+            "model": "example-model:8b"
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r1",
+            "ev": "delta",
+            "text": "Paris"
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r1",
+            "ev": "delta",
+            "text": " is the capital."
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r1",
+            "ev": "stop",
+            "stop_reason": "end_turn",
+            "usage": {
+              "input_tokens": 14,
+              "output_tokens": 6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refused while Game Mode is on",
       "outcome": "error:game_mode",
       "messages": [
-        { "dir": "c2s", "m": { "t": "brain-req", "id": "r2", "messages": [{ "role": "user", "content": "hi" }], "max_tokens": 64, "stream": true } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r2", "ev": "error", "code": "game_mode", "message": "The PC is in Game Mode. Try again when the game is closed." } }
-      ] },
-    { "name": "serving app is not open",
+        {
+          "dir": "c2s",
+          "m": {
+            "t": "brain-req",
+            "id": "r2",
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ],
+            "max_tokens": 64,
+            "stream": true
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r2",
+            "ev": "error",
+            "code": "game_mode",
+            "message": "The PC is in Game Mode. Try again when the game is closed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "serving app is not open",
       "outcome": "no_listener",
       "messages": [],
-      "note": "HariAI never starts by itself, so nothing listens: the client sees a refused connection and shows the add-this / try-later card." },
-    { "name": "client cancels",
+      "note": "HariAI never starts by itself, so nothing listens: the client sees a refused connection and shows the add-this / try-later card."
+    },
+    {
+      "name": "client cancels",
       "outcome": "cancelled",
       "messages": [
-        { "dir": "c2s", "m": { "t": "brain-req", "id": "r3", "messages": [{ "role": "user", "content": "Write a long story" }], "max_tokens": 4096, "stream": true } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r3", "ev": "start", "model": "example-model:8b" } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r3", "ev": "delta", "text": "Once" } },
-        { "dir": "c2s", "m": { "t": "brain-cancel", "id": "r3" } },
-        { "dir": "s2c", "m": { "t": "brain-evt", "id": "r3", "ev": "stop", "stop_reason": "cancelled" } }
-      ] }
+        {
+          "dir": "c2s",
+          "m": {
+            "t": "brain-req",
+            "id": "r3",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Write a long story"
+              }
+            ],
+            "max_tokens": 4096,
+            "stream": true
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r3",
+            "ev": "start",
+            "model": "example-model:8b"
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r3",
+            "ev": "delta",
+            "text": "Once"
+          }
+        },
+        {
+          "dir": "c2s",
+          "m": {
+            "t": "brain-cancel",
+            "id": "r3"
+          }
+        },
+        {
+          "dir": "s2c",
+          "m": {
+            "t": "brain-evt",
+            "id": "r3",
+            "ev": "stop",
+            "stop_reason": "cancelled"
+          }
+        }
+      ]
+    }
   ],
-  "error_codes": ["game_mode", "not_open", "no_model", "model_unavailable", "busy", "bad_request", "too_large", "internal"]
+  "error_codes": [
+    "game_mode",
+    "not_open",
+    "no_model",
+    "model_unavailable",
+    "busy",
+    "bad_request",
+    "too_large",
+    "internal"
+  ],
+  "http": {
+    "port": 47822,
+    "pairing": {
+      "code_digits": 6,
+      "ttl_seconds": 120,
+      "max_wrong_tries": 5
+    },
+    "limits": {
+      "max_body_bytes": 65536,
+      "max_messages": 40,
+      "max_text_chars": 8000,
+      "chats_per_minute": 20,
+      "max_streams": 2
+    },
+    "error_names": [
+      "app_closed",
+      "game_mode",
+      "not_paired",
+      "bad_code",
+      "rate_limited",
+      "busy",
+      "bad_messages",
+      "too_large",
+      "bad_json",
+      "bad_host",
+      "not_found",
+      "method",
+      "server_error",
+      "model_error"
+    ],
+    "exchanges": [
+      {
+        "name": "pair",
+        "request": {
+          "method": "POST",
+          "path": "/api/pair",
+          "body": {
+            "code": "123456",
+            "name": "phone"
+          }
+        },
+        "response": {
+          "status": 200,
+          "body_keys": [
+            "token",
+            "id"
+          ]
+        }
+      },
+      {
+        "name": "wrong code",
+        "request": {
+          "method": "POST",
+          "path": "/api/pair",
+          "body": {
+            "code": "000000",
+            "name": "phone"
+          }
+        },
+        "response": {
+          "status": 403,
+          "body": {
+            "error": "bad_code"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "request": {
+          "method": "GET",
+          "path": "/api/status",
+          "auth": true
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "device": "phone",
+            "model": "example-model:8b"
+          }
+        }
+      },
+      {
+        "name": "no token",
+        "request": {
+          "method": "POST",
+          "path": "/api/chat",
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 401,
+          "body": {
+            "error": "not_paired"
+          }
+        }
+      },
+      {
+        "name": "game mode",
+        "request": {
+          "method": "POST",
+          "path": "/api/chat",
+          "auth": true,
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 503,
+          "body": {
+            "error": "game_mode"
+          }
+        }
+      },
+      {
+        "name": "streamed chat",
+        "request": {
+          "method": "POST",
+          "path": "/api/chat",
+          "auth": true,
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Capital of France?"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "ndjson": [
+            "{\"token\":\"Paris\"}",
+            "{\"token\":\" is the capital.\"}",
+            "{\"done\":true}"
+          ]
+        }
+      },
+      {
+        "name": "cut by game mode mid-stream",
+        "request": {
+          "method": "POST",
+          "path": "/api/chat",
+          "auth": true,
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Write a story"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "ndjson": [
+            "{\"token\":\"Once\"}",
+            "{\"error\":\"game_mode\"}"
+          ]
+        }
+      }
+    ],
+    "name_map_to_session": {
+      "app_closed": "not_open",
+      "bad_messages": "bad_request",
+      "bad_json": "bad_request",
+      "model_error": "internal"
+    }
+  }
 }

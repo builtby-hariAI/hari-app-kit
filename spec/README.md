@@ -14,6 +14,7 @@ Rule: a change to anything here is its own commit, and the fixtures change in th
 | [device-roles.md](device-roles.md) | Hub and satellite, plug-and-play with partial setups. |
 | [home-brain.md](home-brain.md) | Request and stream protocol so a phone can use another device's model. |
 | [persona.md](persona.md) | The private personality profile file. |
+| [nearby.md](nearby.md) | Nearby share: LocalSend v2 wire format, discovery, accept prompt, limits (package `packages/nearby`). |
 | [messages.schema.json](messages.schema.json) | JSON Schemas for every protocol message and local API body. |
 | [fixtures/](fixtures/) | Golden files, all JSON. |
 | [test/spec.test.js](test/spec.test.js) | `node --test spec/test/spec.test.js` loads every fixture and checks it. |
@@ -49,4 +50,4 @@ Everything here is **spec 1**. Additions that old code can ignore keep the numbe
 
 ## Status of the prototype code
 
-The prototype services (`local-api`, `sync`) already follow almost all of this. Where the spec asks for something the prototype does not do yet, the page says **"spec addition"**. Those are the follow-up tasks: discovery file names (`api.json`), `caps`, home brain messages, persona.
+The prototype services follow this spec. Reconciled on 30 Nov 2026: local API discovery (`<app>.json` in `HariApps/discovery`, written by `packages/local-api-base`), the home brain HTTP transport (HariAI `services/brain`), the persona file (HariAI persona builder) and `undo_info`. Still **spec additions** (no code yet): the sync-session forms of `caps` and `brain-req`, `GET /v1/game_mode` pass-through, and `persona` use inside the brain (`use_persona`).

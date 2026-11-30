@@ -3,6 +3,7 @@
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const { createUpdater } = require('@builtby-hari/updater');
+const updateConfig = require('./update-config');
 const { createSettings } = require('./settings');
 
 // The About text is fixed on purpose: it is not a setting and cannot be hidden.
@@ -61,7 +62,10 @@ function wireIpc() {
 
 function startUpdater() {
   const userData = app.getPath('userData');
+  if (!updateConfig.publicKey) return; // no embedded key: updates stay off (they must be signed)
   updater = createUpdater({
+    ...updateConfig,
+    currentVersion: app.getVersion(),
     beta: settings.get().beta,
     logFile: path.join(userData, 'logs', 'updater.log'),
   });

@@ -12,7 +12,7 @@ function peer(name, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `nearby-${name}-`));
   const incoming = [];
   const n = createNearby({
-    name, downloadsDir: path.join(dir, 'in'), multicast: false, tailscale: false, bindAddresses: ['127.0.0.1'], port: 0,
+    name, downloadsDir: path.join(dir, 'in'), multicast: false, tailscale: false, bindAddresses: ['127.0.0.1'], port: 0, pin: false,
     onIncoming: (offer) => { incoming.push(offer); return true; }, ...extra,
   });
   return { n, dir, incoming };

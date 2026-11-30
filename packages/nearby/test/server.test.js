@@ -9,15 +9,18 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const { createNearby } = require('../src');
-const { request } = require('../src/client');
+const { request: rawRequest } = require('../src/client');
+const { loadOrCreateIdentity } = require('../src/cert');
 const P = require('../src/protocol');
 
-const SENDER = { alias: 'Tester', version: '2.0', deviceModel: null, deviceType: 'headless', fingerprint: 'sender-fp', port: 1, protocol: 'https' };
+const SENDER_ID = loadOrCreateIdentity();
+const request = (peer, method, p, o = {}) => rawRequest(peer, method, p, { identity: SENDER_ID, ...o }); // the sender presents its certificate (mutual TLS)
+const SENDER = { alias: 'Tester', version: '2.0', deviceModel: null, deviceType: 'headless', fingerprint: SENDER_ID.fingerprint, port: 1, protocol: 'https' };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 async function setup(opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-srv-'));
-  const n = createNearby({ name: 'Recv', downloadsDir: dir, multicast: false, tailscale: false, bindAddresses: ['127.0.0.1'], port: 0, onIncoming: () => true, ...opts });
+  const n = createNearby({ name: 'Recv', downloadsDir: dir, multicast: false, tailscale: false, bindAddresses: ['127.0.0.1'], port: 0, onIncoming: () => true, pin: false, ...opts });
   const st = await n.start();
   const peer = { address: '127.0.0.1', port: st.port, protocol: 'https', fingerprint: n.fingerprint };
   return { n, dir, peer, done: () => { n.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
