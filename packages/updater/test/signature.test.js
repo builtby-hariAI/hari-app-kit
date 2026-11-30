@@ -102,19 +102,33 @@ test('version compare and manifest parse', () => {
 });
 
 test('release scripts: key pair never goes into a git work tree; sign-update writes .sig that verifies', () => {
-  const here = path.resolve(__dirname, '..', '..', '..');
-  assert.throws(() => generate(path.join(here, 'keys-should-not-be-here')), /inside a git work tree/);
-  fs.rmSync(path.join(here, 'keys-should-not-be-here'), { recursive: true, force: true });
+  // Keys are only ever generated in os.tmpdir() and always removed, never inside the repo tree, and the
+  // test does not depend on being in a git checkout (the git check is stubbed).
   const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-key-'));
-  const r = generate(keyDir);
-  assert.throws(() => generate(keyDir), /overwrite/);
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-dist-'));
-  fs.writeFileSync(path.join(dist, 'latest.yml'), yml('1.1.0'));
-  fs.writeFileSync(path.join(dist, 'beta-mac.yml'), yml('1.2.0-beta.1'));
-  fs.writeFileSync(path.join(dist, 'other.yml'), 'x');
-  assert.deepEqual(signDir(dist, r.keyFile).sort(), ['beta-mac.yml', 'latest.yml']);
-  assert.equal(verifyManifest(fs.readFileSync(path.join(dist, 'latest.yml')), fs.readFileSync(path.join(dist, 'latest.yml.sig'), 'utf8'), r.publicKey), true);
-  assert.ok(!fs.existsSync(path.join(dist, 'other.yml.sig')));
-  assert.throws(() => signDir(dist, ''), /HARI_UPDATE_KEY_FILE/);
-  fs.rmSync(keyDir, { recursive: true }); fs.rmSync(dist, { recursive: true });
+  const refused = path.join(os.tmpdir(), 'upd-key-refused-' + process.pid);
+  try {
+    assert.throws(() => generate(refused, { insideGit: () => true }), /inside a git work tree/);
+    assert.ok(!fs.existsSync(path.join(refused, 'update-signing.key')), 'no key may be written when refused');
+    const r = generate(keyDir, { insideGit: () => false });
+    assert.throws(() => generate(keyDir, { insideGit: () => false }), /overwrite/);
+    fs.writeFileSync(path.join(dist, 'latest.yml'), yml('1.1.0'));
+    fs.writeFileSync(path.join(dist, 'beta-mac.yml'), yml('1.2.0-beta.1'));
+    fs.writeFileSync(path.join(dist, 'other.yml'), 'x');
+    assert.deepEqual(signDir(dist, r.keyFile).sort(), ['beta-mac.yml', 'latest.yml']);
+    assert.equal(verifyManifest(fs.readFileSync(path.join(dist, 'latest.yml')), fs.readFileSync(path.join(dist, 'latest.yml.sig'), 'utf8'), r.publicKey), true);
+    assert.ok(!fs.existsSync(path.join(dist, 'other.yml.sig')));
+    assert.throws(() => signDir(dist, ''), /HARI_UPDATE_KEY_FILE/);
+  } finally {
+    for (const d of [keyDir, dist, refused]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('key generation passes the real git check outside a checkout (tmp dir, always deleted)', () => {
+  const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-key2-'));
+  try {
+    const r = generate(keyDir); // real insideGit: tmpdir is not a work tree
+    assert.ok(fs.existsSync(r.keyFile));
+    assert.ok(!path.resolve(r.keyFile).startsWith(path.resolve(__dirname, '..', '..', '..') + path.sep), 'key must not be in the repo tree');
+  } finally { fs.rmSync(keyDir, { recursive: true, force: true }); }
 });

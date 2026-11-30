@@ -151,26 +151,73 @@ function createNearby(options = {}) {
   }
 
   // Pull Taildrop files waiting for this device into a staging folder, then ask onIncoming per batch.
-  async function checkTaildrop() {
-    const staging = path.join(dir(), '.taildrop-staging');
-    const names = await ts.taildropGet(staging, tsOpts());
-    if (names.length === 0) return [];
-    const files = names.map((n, i) => ({ id: String(i), name: sanitizeFileName(n), size: fs.statSync(path.join(staging, n)).size, type: 'application/octet-stream' }));
-    let verdict = false;
-    try { verdict = o.onIncoming ? await o.onIncoming({ sessionId: `taildrop-${Date.now()}`, from: { alias: 'Your Tailscale device', address: null, via: 'taildrop' }, files, totalSize: files.reduce((a, f) => a + f.size, 0) }) : false; } catch { verdict = false; }
-    const ok = verdict === true ? files.map((f) => f.id) : Array.isArray(verdict) ? verdict : [];
+  //  - Single-flight: a poll that fires while a previous one (or its accept prompt) is still open does nothing.
+  //  - Without an onIncoming hook NOTHING is deleted and nothing is accepted on the owner's behalf: the files stay
+  //    in the staging folder and a 'taildrop-pending' event {staging, files} is emitted once. Resolve them with
+  //    acceptTaildrop() (move to the save folder) or discardTaildrop() (delete, explicit).
+  //  - A hook that throws keeps the files too. Only an explicit "no" (false / ids left out) deletes them.
+  let taildropBusy = false;
+  let taildropPending = null; // names waiting for the owner when there is no hook
+  const stagingDir = () => path.join(dir(), '.taildrop-staging');
+
+  async function saveStaged(names) {
+    const staging = stagingDir();
     const saved = [];
-    fs.mkdirSync(dir(), { recursive: true });
-    names.forEach((n, i) => {
+    for (const n of names) {
       const src = path.join(staging, n);
-      if (ok.includes(String(i))) { const dest = uniquePath(dir(), n); fs.renameSync(src, dest); markReceived(dest); saved.push(dest); } else fs.unlinkSync(src);
-    });
+      if (!fs.existsSync(src)) continue;
+      const dest = uniquePath(dir(), n); // reserved atomically, never overwrites
+      try { fs.renameSync(src, dest); } catch (e) { try { fs.unlinkSync(dest); } catch { /* none */ } throw e; }
+      await markReceived(dest); // marked before "received" fires (never throws)
+      saved.push(dest);
+    }
     if (saved.length) { const r = { sessionId: 'taildrop', from: 'Tailscale', files: saved }; if (o.onReceived) o.onReceived(r); ev.emit('received', r); }
     return saved;
   }
 
+  async function checkTaildrop() {
+    if (taildropBusy || taildropPending) return [];
+    taildropBusy = true;
+    try {
+      const staging = stagingDir();
+      const names = await ts.taildropGet(staging, tsOpts());
+      if (names.length === 0) return [];
+      const files = names.map((n, i) => ({ id: String(i), name: sanitizeFileName(n), size: fs.statSync(path.join(staging, n)).size, type: 'application/octet-stream' }));
+      if (typeof o.onIncoming !== 'function') {
+        taildropPending = names;
+        ev.emit('taildrop-pending', { staging, files });
+        return [];
+      }
+      let verdict;
+      try { verdict = await o.onIncoming({ sessionId: `taildrop-${Date.now()}`, from: { alias: 'Your Tailscale device', address: null, via: 'taildrop' }, files, totalSize: files.reduce((a, f) => a + f.size, 0) }); } catch { verdict = undefined; }
+      if (verdict === undefined) { taildropPending = names; ev.emit('taildrop-pending', { staging, files }); return []; } // hook failed: keep, do not delete
+      const ok = verdict === true ? files.map((f) => f.id) : Array.isArray(verdict) ? verdict.map(String) : [];
+      const saved = await saveStaged(names.filter((n, i) => ok.includes(String(i))));
+      for (const [i, n] of names.entries()) if (!ok.includes(String(i))) { try { fs.unlinkSync(path.join(staging, n)); } catch { /* gone */ } } // explicit no
+      return saved;
+    } finally { taildropBusy = false; }
+  }
+
+  /** Move files held by "no hook" (or a failed hook) into the save folder. Returns the saved paths. */
+  async function acceptTaildrop(only) {
+    const names = (taildropPending || []).filter((n) => !only || only.includes(n));
+    const saved = await saveStaged(names);
+    taildropPending = (taildropPending || []).filter((n) => !names.includes(n));
+    if (!taildropPending.length) taildropPending = null;
+    return saved;
+  }
+  /** Delete held Taildrop files (explicit owner decision). */
+  function discardTaildrop(only) {
+    const names = (taildropPending || []).filter((n) => !only || only.includes(n));
+    for (const n of names) { try { fs.unlinkSync(path.join(stagingDir(), n)); } catch { /* gone */ } }
+    taildropPending = (taildropPending || []).filter((n) => !names.includes(n));
+    if (!taildropPending.length) taildropPending = null;
+    return names;
+  }
+
   return {
-    start, stop, status, listPeers, refreshPeers, addPeerByAddress, send, checkTaildrop,
+    start, stop, status, listPeers, refreshPeers, addPeerByAddress, send, checkTaildrop, acceptTaildrop, discardTaildrop,
+    pendingTaildrop: () => (taildropPending ? [...taildropPending] : []),
     get fingerprint() { return identity.fingerprint; },
     get pin() { return pin; }, // show this to the owner; unknown devices must type it
     newPin() { if (pin !== null) pin = newPin(); return pin; },

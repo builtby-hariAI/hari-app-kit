@@ -1,5 +1,5 @@
 {
-  "name": "@hari/face",
+  "name": "@builtbyhari/face",
   "version": "0.1.0",
   "description": "<hari-face>: dependency-free robot face custom element (SVG + CSS). Local only.",
   "type": "module",

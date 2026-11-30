@@ -16,11 +16,12 @@ function insideGit(dir) {
   return r.status === 0 && r.stdout.trim() === 'true';
 }
 
-function generate(folder) {
+function generate(folder, opts = {}) {
+  const inGit = opts.insideGit || insideGit; // injectable so tests do not depend on where the checkout lives
   if (!folder) throw new Error('usage: node scripts/gen-update-key.js <folder outside any git repo>');
   const dir = path.resolve(folder);
   fs.mkdirSync(dir, { recursive: true });
-  if (insideGit(dir)) throw new Error('refusing: that folder is inside a git work tree. Pick a private folder outside every repo.');
+  if (inGit(dir)) throw new Error('refusing: that folder is inside a git work tree. Pick a private folder outside every repo.');
   const keyFile = path.join(dir, 'update-signing.key');
   if (fs.existsSync(keyFile)) throw new Error('refusing to overwrite an existing key: ' + keyFile);
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');

@@ -1,7 +1,7 @@
 # Built by Hari - MIT License
 # In this repo the base file lives next to the template. In a real app (copied from
 # hari-app-template) point this at the installed package instead:
-#   extends: ./node_modules/@builtby-hari/electron-builder-base/electron-builder.base.yml
+#   extends: ./node_modules/@builtbyhari/electron-builder-base/electron-builder.base.yml
 extends: ../packages/electron-builder-base/electron-builder.base.yml
 productName: Hello App
 appId: com.builtbyhari.hello-app

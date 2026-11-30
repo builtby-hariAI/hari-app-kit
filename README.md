@@ -14,7 +14,7 @@ Shared building blocks for every app Built by Hari. Plan: [docs/DESIGN.md](docs/
 | `packages/ui` | First run, Settings, update badge, report, Hari Signature theme (grid, tokens, Inter bundled) | link `theme/hari-signature.css` + `ui.css`, then `mount(el, {api})`; see [API.md](packages/ui/API.md) |
 | `packages/nearby` | AirDrop-style file sharing (LocalSend v2 + Taildrop) plus a drop-zone UI | `createNearby({name, onIncoming}).start()`; UI: `mountNearby(el, backend)`; see [spec/nearby.md](spec/nearby.md) |
 | `packages/face` | `<hari-face>` robot face element (4 styles, 5 states, no dependencies) | `import './face.js'` then `<hari-face state="listening">`; Swift notes in `SWIFT-PORT.md` |
-| `packages/brand` | App icons and favicons for HariAI and PC Manager (rendered sets in `out/`) | copy from `out/<app>/`; rebuild with `npm run build -w @hari/brand` (needs Electron) |
+| `packages/brand` | App icons and favicons for HariAI and PC Manager (rendered sets in `out/`) | copy from `out/<app>/`; rebuild with `npm run build -w @builtbyhari/brand` (needs Electron) |
 | `spec/` | Shared formats and protocols for Windows (Node) and Apple (Swift), with golden fixtures | `node --test spec/test/spec.test.js`; start at [spec/README.md](spec/README.md) |
 | `template/` | Starter app (becomes `hari-app-template`) | copy it, see "Start a new app" |
 | `scripts/` | `test.ps1`, `run-tests.js`, `scan.ps1`, `build.ps1`, `vendor-into.ps1`, release and hook scripts | `npm test`, `scripts/scan.ps1`, see below |
@@ -25,7 +25,7 @@ GitHub Actions is disabled; nothing runs on GitHub (the reusable workflows only 
 ## Use the updater
 
 ```js
-const { createUpdater } = require('@builtby-hari/updater');
+const { createUpdater } = require('@builtbyhari/updater');
 const updater = createUpdater({
   owner: 'builtby-hariAI', repo: 'my-app',
   publicKey: 'BASE64_ED25519_PUBLIC_KEY',   // from scripts/gen-update-key.js; updates failing the signature are refused
@@ -56,6 +56,6 @@ Beta versions are `x.y.z-beta.N`; stable is `-Kind stable -Version x.y.z`. Bump 
 
 ## Start a new app
 
-Copy `template/`, rename it in `package.json` and `electron-builder.yml` (`appId: com.builtbyhari.<app>`), point `extends` at `node_modules/@builtby-hari/electron-builder-base/...`. The template has RAM-lean defaults (one window, backgroundThrottling, sandbox, no devtools in production), a "Built by Hari" footer controlled by a setting, and a fixed About text.
+Copy `template/`, rename it in `package.json` and `electron-builder.yml` (`appId: com.builtbyhari.<app>`), point `extends` at `node_modules/@builtbyhari/electron-builder-base/...`. The template has RAM-lean defaults (one window, backgroundThrottling, sandbox, no devtools in production), a "Built by Hari" footer controlled by a setting, and a fixed About text.
 
 First run on unsigned builds: Windows "More info > Run anyway"; Mac right-click > Open.
