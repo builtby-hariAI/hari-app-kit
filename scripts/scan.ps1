@@ -1,22 +1,50 @@
 # Built by Hari - MIT License
-# Local secrets/PII scan (same checks as .github/workflows/scan.yml).
-#   scripts/scan.ps1 [-WordsFile path\to\private-words.txt]
-# Words: -WordsFile, or the HARI_FORBIDDEN_WORDS env var (comma separated). Keep the list out of the repo.
-param([string]$WordsFile = '')
+# Local secrets / PII scan. Three layers:
+#   1. gitleaks, if on PATH
+#   2. name list: one word or phrase per line, case-insensitive. Default file scripts/scan-names.txt
+#      (gitignored, never commit it), or -NamesFile, or HARI_FORBIDDEN_WORDS env (comma separated).
+#   3. built-in regex scan for common secret shapes.
+# Matches are reported as file:line only; matched text is never echoed.
+#   scripts/scan.ps1 [-NamesFile path]
+param([string]$NamesFile = '')
 $ErrorActionPreference = 'Stop'
-Set-Location (Split-Path $PSScriptRoot -Parent)
+$root = Split-Path $PSScriptRoot -Parent
+Set-Location $root
 $fail = $false
-$gl = Get-Command gitleaks -ErrorAction SilentlyContinue
-if ($gl) { & gitleaks detect --source . --redact --no-banner --verbose; if ($LASTEXITCODE) { $fail = $true } }
-else { Write-Warning 'gitleaks not installed, secrets scan skipped (winget install gitleaks.gitleaks)' }
-$words = @()
-if ($WordsFile) { $words += Get-Content $WordsFile }
-if ($env:HARI_FORBIDDEN_WORDS) { $words += $env:HARI_FORBIDDEN_WORDS -split ',' }
-$words = $words | ForEach-Object { $_.Trim() } | Where-Object { $_ }
-if ($words) {
-  $tmp = New-TemporaryFile; Set-Content $tmp $words
-  $hits = git grep -n -I -i -F -f $tmp -- . 2>$null
-  Remove-Item $tmp
-  if ($hits) { 'Forbidden words found at (words not echoed):'; $hits | ForEach-Object { ($_ -split ':')[0..1] -join ':' }; $fail = $true }
-} else { 'No forbidden words configured, word check skipped.' }
-if ($fail) { exit 1 } else { 'scan OK' }
+
+if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
+  & gitleaks detect --source . --redact --no-banner
+  if ($LASTEXITCODE) { $fail = $true }
+} else { Write-Warning 'gitleaks not on PATH, layer 1 skipped (winget install gitleaks.gitleaks)' }
+
+if (-not $NamesFile) { $NamesFile = Join-Path $PSScriptRoot 'scan-names.txt' }
+$names = @()
+if (Test-Path $NamesFile) { $names += Get-Content $NamesFile }
+if ($env:HARI_FORBIDDEN_WORDS) { $names += $env:HARI_FORBIDDEN_WORDS -split ',' }
+$names = @($names | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+
+# tracked + untracked-but-not-ignored text files
+$files = @(git ls-files -co --exclude-standard | Where-Object { Test-Path $_ -PathType Leaf })
+$rx = [ordered]@{
+  'private key block'    = '-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY'
+  'AWS access key'       = '\bAKIA[0-9A-Z]{16}\b'
+  'GitHub token'         = '\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{50,}\b'
+  'Anthropic/OpenAI key' = '\bsk-(ant-)?[A-Za-z0-9_-]{32,}'
+  'Slack token'          = '\bxox[abprs]-[A-Za-z0-9-]{10,}'
+  'Google API key'       = '\bAIza[0-9A-Za-z_-]{35}\b'
+  'generic assignment'   = '(?i)\b(api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*[''"][^''"\s]{12,}[''"]'
+}
+$self = @('scripts/scan.ps1', 'scripts/scan.sh')
+$hits = New-Object System.Collections.Generic.List[string]
+foreach ($f in $files) {
+  if ($f -in $self -or $f -match '(package-lock\.json|\.(png|ico|icns|zip|exe|dmg|blockmap))$') { continue }
+  $lines = @(Get-Content -LiteralPath $f -ErrorAction SilentlyContinue)
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = [string]$lines[$i]
+    foreach ($k in $rx.Keys) { if ($l -match $rx[$k]) { $hits.Add("${f}:$($i + 1) [$k]") } }
+    foreach ($n in $names) { if ($l.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits.Add("${f}:$($i + 1) [name list]") } }
+  }
+}
+if (-not $names) { "No name list found ($NamesFile), name check skipped." }
+if ($hits.Count) { 'Findings (text not echoed):'; $hits | ForEach-Object { "  $_" }; $fail = $true }
+if ($fail) { 'scan FAILED'; exit 1 } else { "scan OK ($($files.Count) files)" }

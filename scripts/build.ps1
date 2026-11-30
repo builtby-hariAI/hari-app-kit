@@ -1,5 +1,5 @@
 # Built by Hari - MIT License
-# Local build, mirrors .github/workflows/release.yml for the current OS.
+# Local build, local only, no CI for the current OS.
 #   scripts/build.ps1 -AppDir template [-Kind beta|stable|dev] [-Version 1.2.3] [-Dir]
 # beta   -> <package.json version>-beta.<N>, N = git commit count; yml files renamed to beta*.yml
 # stable -> -Version required; latest*.yml plus beta*.yml copies
@@ -17,11 +17,11 @@ try {
   }
   npm ci
   if ($LASTEXITCODE) { throw 'npm ci failed' }
-  $args = @('electron-builder', '--publish', 'never', "-c.extraMetadata.version=$Version")
-  if ($IsMacOS) { $args += @('--mac', '--universal') } else { $args += @('--win', '--x64') }
-  if ($Dir) { $args += '--dir' }
+  $ebArgs = @('electron-builder', '--publish', 'never', "-c.extraMetadata.version=$Version")
+  if ($IsMacOS) { $ebArgs += @('--mac', '--universal') } else { $ebArgs += @('--win', '--x64') }
+  if ($Dir) { $ebArgs += '--dir' }
   Remove-Item dist -Recurse -Force -ErrorAction SilentlyContinue
-  npx @args
+  npx @ebArgs
   if ($LASTEXITCODE) { throw 'electron-builder failed' }
   Get-ChildItem dist -Filter 'latest*.yml' | ForEach-Object {
     $b = Join-Path dist ($_.Name -replace '^latest', 'beta')
