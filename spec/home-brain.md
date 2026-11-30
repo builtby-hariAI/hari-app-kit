@@ -86,6 +86,8 @@ Body at most 64 KB (`413 too_large`), invalid JSON `400 bad_json`, headers at mo
 
 ### Hub control
 
+Swift (cf15864) and Node (`feat/win-hub-control` @ 5963843, `win/services/brain/control`) implement exactly these routes and shapes. Nothing else is promised: in particular there is **no `409 not_available`, no `503 unavailable` and no control scope that is off by default** (an earlier draft had them; they are **future** at most). A control answer when PC Manager is missing is `502 target_unreachable`. The only `503` is `app_closed` / `game_mode`. A host MAY provide an `allowControl` hook (Node) that answers `403 control_off` when the owner switched remote control off; the default is on, as in Swift. Both hubs append one `actions.log` line per `stats` (`system_stats`), `game_mode` (`target` is the word `on`/`off` for a change) and `open_app` (`target` is the app name; `result` `ok`, `error` or `denied`); `caps` and `targets` are not logged. The Windows hub lists only the target `hub` (any other `target` is `404 unknown_target`); the Swift hub also lists paired PCs.
+
 Control is **not available to the model** (rule 5 above holds): only the paired phone's owner calls it. `target` is `hub` (the hub machine) or a paired PC's id; ids and app names are 1 to 40 ASCII characters of `[A-Za-z0-9_-]` (else `400 bad_request`). `open_app` starts only an app the target **lists in its own `apps`**: unknown target `404 unknown_target`, app not listed `403 app_not_allowed`. Host-level failures: unreachable target `502 target_unreachable`, not supported `501 unsupported`, refused by the target `403 refused`, anything else `500 server_error`.
 
 ### Capabilities over HTTP
@@ -104,7 +106,7 @@ Control is **not available to the model** (rule 5 above holds): only the paired 
 
 ### Added error names
 
-On top of the HTTP error names below: `https_required` (421), `peer_mismatch` (403), `pairing_closed` (403), `bad_request` (400), `unknown_target` (404), `target_unreachable` (502), `unsupported` (501), `refused` (403), `app_not_allowed` (403). `app_closed` and `game_mode` are `503`. Over a sync session `peer_mismatch` and the control names do not exist (the session is already authenticated).
+On top of the HTTP error names below: `https_required` (421), `peer_mismatch` (403), `pairing_closed` (403), `bad_request` (400), `unknown_target` (404), `target_unreachable` (502), `unsupported` (501), `refused` (403), `app_not_allowed` (403), and optionally `control_off` (403, Node only, only if the host has switched control off). `app_closed` and `game_mode` are `503`. Over a sync session `peer_mismatch` and the control names do not exist (the session is already authenticated).
 
 ## HTTP transport (implemented)
 
