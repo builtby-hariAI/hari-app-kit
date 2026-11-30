@@ -62,11 +62,21 @@ test('memory: parse, reject, merge golden cases (ref + real code)', () => {
   for (const c of f.cases) {
     assert.equal(ref.mergeMemory(c.local, c.remote), c.merged, c.name);
     assert.equal(ref.mergeMemory(c.remote, c.local), c.merged, c.name + ' (swapped)');
-    if (realMerge) assert.equal(realMerge.mergeMemory(c.local, c.remote), c.merged, 'real: ' + c.name);
+    if (realMerge && !c.real_pending) assert.equal(realMerge.mergeMemory(c.local, c.remote), c.merged, 'real: ' + c.name); // real_pending: spec changed 30 Nov 2026, the HariAI Windows merge must follow (see docs/handoff)
   }
   for (const v of f.parse.valid) { assert.deepEqual(ref.parseMemory(v.line).entries, [v.entry]); assert.equal(ref.fmt(v.entry), v.line); }
   for (const l of f.parse.invalid_lines) assert.equal(ref.parseMemory(l).entries.length, 0, l);
-  for (const r of f.parse.rejected_entries) assert.equal(ref.validateEntry(r.entry), r.reason, JSON.stringify(r.entry));
+  for (const r of f.parse.rejected_entries) assert.equal(ref.validateEntry(r.entry), r.reason, JSON.stringify(r.entry).slice(0, 80));
+  for (const a of f.parse.accepted_entries) assert.equal(ref.validateEntry(a), null, a.why);
+});
+
+test('string rules: length counts code points, order is UTF-8 byte order, trim/collapse touch only space and tab', () => {
+  assert.equal(ref.cps('\u{1F600}'), 1);
+  assert.equal('\u{1F600}'.length, 2); // the JS trap the spec avoids
+  assert.ok(ref.cmp('\uff5e', '\u{1F600}') < 0);
+  assert.ok('\u{1F600}' < '\uff5e'); // UTF-16 order says the opposite
+  assert.equal(ref.cmp('a', 'a'), 0);
+  assert.equal(ref.canon({ b: 1, a: [true, 'x'] }), '{"a":[true,"x"],"b":1}');
 });
 
 // ---------------- actions.log ----------------
@@ -86,8 +96,12 @@ test('notes: wants plan, winner rule, conflict names, safe paths', () => {
   for (const p of f.safe_paths.refused) assert.equal(ref.safeRelPath(p), false, p);
 });
 
-test('settings: allowlist, last-writer-wins, secret-looking keys refused', () => {
+test('settings: allowlist, last-writer-wins, ties converge, secret-looking keys refused', () => {
   for (const c of fx('settings-merge.json').cases) assert.deepEqual(ref.mergeSettings(c.local, c.remote, c.allowlist), c.patch, c.name);
+  // convergence: whatever the order, both devices end on the same value
+  const a = { theme: { value: 'dark', updatedAt: 5 } }; const b = { theme: { value: 'light', updatedAt: 5 } };
+  const endA = { ...a, ...ref.mergeSettings(a, b, ['theme']) }; const endB = { ...b, ...ref.mergeSettings(b, a, ['theme']) };
+  assert.deepEqual(endA, endB);
 });
 
 // ---------------- sync handshake ----------------
@@ -121,6 +135,16 @@ test('handshake: pairing fixture (ref implementation)', () => {
     assert.equal(ref.seal(key, f.counter, f.message).toString('hex'), f.sealedHex);
     assert.deepEqual(ref.open(key, f.counter, hex(f.sealedHex)), f.message);
   }
+});
+
+test('handshake: commit-then-reveal is enforced (fixture): the reveal must match the commitment', () => {
+  const p = hs.pairing;
+  assert.equal(ref.pairCommitOk(hex(p.commit), hex(p.ephI_public), hex(p.nI)), true);
+  const badN = Buffer.from(hex(p.nI)); badN[0] ^= 1;
+  assert.equal(ref.pairCommitOk(hex(p.commit), hex(p.ephI_public), badN), false, 'changed nonce');
+  const badE = Buffer.from(hex(p.ephI_public)); badE[5] ^= 1;
+  assert.equal(ref.pairCommitOk(hex(p.commit), badE, hex(p.nI)), false, 'changed key');
+  assert.equal(ref.pairCommitOk(Buffer.alloc(5), hex(p.ephI_public), hex(p.nI)), false, 'short commitment');
 });
 
 test('handshake: session fixture (ref implementation): MACs, keys, frames, tamper and replay', () => {
@@ -181,6 +205,7 @@ test('handshake fixture messages validate against messages.schema.json', () => {
 test('local API: discovery file, exchanges and refusals', () => {
   const f = fx('local-api.json');
   assert.equal(ref.validate(M.local_api.discovery, f.discovery.body), null);
+  for (const d of f.discovery_refused) assert.notEqual(ref.validate(M.local_api.discovery, d.body), null, d.name);
   assert.equal(f.discovery.body.host, '127.0.0.1');
   for (const e of f.exchanges) {
     assert.ok(M.local_api[e.response.schema], e.name);
@@ -212,6 +237,13 @@ test('home brain: capability and request/stream exchanges follow the schemas', (
   }
 });
 
+test('sealed frame limits: short frames and zero secrets are refused with a clear reason (spec section 3-4)', () => {
+  assert.throws(() => ref.open(Buffer.alloc(32), 0, Buffer.alloc(16)), /too short/);
+  assert.throws(() => ref.frame(Buffer.alloc(4 * 1024 * 1024 + 1)), /too large/);
+  const k = ref.privFromRaw(Buffer.alloc(32, 7));
+  assert.throws(() => ref.dh(k, Buffer.alloc(32)), /zero/);
+});
+
 test('device roles: card rules reproduce every scenario', () => {
   for (const sc of fx('device-roles.json').scenarios) {
     const hubDev = sc.devices.find((d) => d.hub);
@@ -238,6 +270,40 @@ test('persona: sections parse, only approved sections reach the prompt', () => {
   const b = ref.parsePersona(f.builder_file.text);
   assert.deepEqual(b, { title: f.builder_file.expected.title, sections: f.builder_file.expected.sections });
   assert.deepEqual(ref.promptSections(b), f.builder_file.expected.prompt_sections);
+  const c = f.cloud_rule; const cp = ref.parsePersona(c.text);
+  assert.deepEqual(ref.promptSections(cp, { brain: 'local' }), c.local);
+  assert.deepEqual(ref.promptSections(cp, { brain: 'cloud' }), c.cloud);
+  assert.deepEqual(ref.promptSections(cp, { brain: 'cloud', sharePeople: true }), c.cloud_when_owner_shares_people);
+  for (const s of f.sync_rule) assert.equal(ref.personaMayLeave(s.meta), s.leaves_device, JSON.stringify(s.meta));
+});
+
+test('home hub (Swift, cf15864): token derivation, whois, source classes, caps shape, error names', () => {
+  const h = fx('home-hub.json');
+  // token = base64url(pairKey) from the sync handshake fixture; the hub stores only sha256(token)
+  const pairKey = hex(hs.pairing.pairKey);
+  const token = ref.hubToken(pairKey);
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(Buffer.from(token.replace(/-/g, '+').replace(/_/g, '/') + '=', 'base64').toString('hex'), hs.pairing.pairKey);
+  assert.equal(ref.sha256(Buffer.from(token)).toString('hex').length, 64);
+  for (const w of h.whois) assert.deepEqual(ref.parseWhois(w.input), w.node, w.name);
+  for (const c of h.source_classes) assert.equal(ref.classifySource(c.addr, { lanMode: !!c.lanMode, httpsRequiredForTailnet: !!c.httpsRequiredForTailnet }), c.result, c.addr);
+  for (const k of ['ok', 'during_game_mode']) assert.equal(ref.validate(M.messages['hub-caps'], h.caps[k]), null, k);
+  assert.equal(h.caps.during_game_mode.brain.serving, false);
+  assert.equal(h.caps.during_game_mode.game_mode, true);
+  const names = Object.keys(h.error_names);
+  for (const n of names) assert.match(n, /^[a-z_]+$/);
+  for (const x of h.exchanges) {
+    if (x.response.body && x.response.body.error) assert.ok(names.includes(x.response.body.error), x.name);
+    if (x.response.body && x.response.body.error) assert.equal(x.response.status, h.error_names[x.response.body.error], x.name);
+  }
+  assert.equal(h.port, 47822);
+  assert.equal(h.limits.chat_per_minute, 20);
+  // the earlier Node-server fixture and this one agree on the shared numbers
+  const old = fx('home-brain.json').http;
+  assert.equal(old.limits.chats_per_minute, h.limits.chat_per_minute);
+  assert.equal(old.limits.max_body_bytes, h.limits.max_body_bytes);
+  assert.equal(old.limits.max_streams, h.limits.max_streams);
+  for (const n of old.error_names) assert.ok(names.includes(n), n);
 });
 
 test('home brain HTTP transport block is consistent', () => {

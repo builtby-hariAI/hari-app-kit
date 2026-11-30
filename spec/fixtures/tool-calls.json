@@ -1,6 +1,10 @@
 {
   "spec": 1,
   "calls": {
+    "cancel_timer": { "valid": [{ "id": "a1b2c3d4" }], "invalid": [{}, { "id": "A1B2C3D4" }, { "id": "a1b2c3" }, { "id": "a1b2c3d4", "x": 1 }] },
+    "list_timers": { "valid": [{}], "invalid": [{ "x": 1 }] },
+    "list_reminders": { "valid": [{}, { "list": "Shopping" }, { "include_done": true }], "invalid": [{ "include_done": "yes" }, { "list": 5 }] },
+    "complete_reminder": { "valid": [{ "id": "0badf00d" }], "invalid": [{}, { "id": "xyz" }, { "id": "0badf00d", "x": 1 }] },
     "system_stats": { "valid": [{}], "invalid": [{ "x": 1 }] },
     "add_note": {
       "valid": [{ "path": "Ideas/trip.md", "content": "# Trip\nPack light." }],

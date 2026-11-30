@@ -51,7 +51,7 @@ The assistant's **name is a setting** (`aiName`, default "HariAI"). The app is "
 - **Same machine:** each app writes a discovery file and a token (owner-only) in its data folder and listens on 127.0.0.1 only. Each app works alone if the other is missing. See [local-api.md](../spec/local-api.md).
 - **Game Mode:** PC Manager owns it. HariAI checks it before it loads a model, answers a home brain request, or downloads or installs an update. Without PC Manager, HariAI uses its own simple full-screen-game check.
 - **Between devices:** Tailscale is the transport. Off by default. The listener binds to the Tailscale address only, never `0.0.0.0`. Pairing with a 6-digit code is still required (same tailnet is not trust), then X25519, HKDF-SHA256 and ChaCha20-Poly1305 on top. LAN mode for friends without Tailscale exists but is off by default. No cloud, no relay, no accounts of ours. See [sync-protocol.md](../spec/sync-protocol.md).
-- **What travels:** `memory.md` (merged fact by fact), the notes folder (conflict copies, no data loss), a small allowlist of settings, and home brain requests. Never `actions.log`, tokens, models or the personality profile.
+- **What travels:** `memory.md` (merged fact by fact), the notes folder (conflict copies, no data loss), a small allowlist of settings, and home brain requests. Never `actions.log`, tokens or models. The personality profile travels only if the owner opted in (`sync: true`).
 
 ### Device roles
 

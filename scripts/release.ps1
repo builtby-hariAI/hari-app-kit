@@ -20,6 +20,8 @@ if ($Publish) {
 & "$S/test.ps1"; if ($LASTEXITCODE) { throw 'test failed' }
 "`n##### scan"
 & "$S/scan.ps1"; if ($LASTEXITCODE) { throw 'scan failed (a missing name list also fails: set HARI_SCAN_NAMES_FILE or HARI_FORBIDDEN_WORDS)' }
+"`n##### licence gate (production dependencies of $AppDir)"
+& node "$S/licence-check.js" $AppDir; if ($LASTEXITCODE) { throw 'licence check failed (GPL/AGPL/LGPL/NC/unknown in the production tree; see scripts/licence-allow.json for reviewed exceptions)' }
 "`n##### build"
 & "$S/build.ps1" -AppDir $AppDir -Kind $Kind -Version $Version; if ($LASTEXITCODE) { throw 'build failed' }
 if (-not $SkipRam) {

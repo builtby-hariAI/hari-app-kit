@@ -20,6 +20,7 @@ const SIX_HOURS = 6 * 60 * 60 * 1000;
  * @property {string} repo           REQUIRED (with publicKey): GitHub repo name.
  * @property {string} [currentVersion] Installed version (default: the updater's own). An update that is not newer is refused (no downgrade, no replay).
  * @property {boolean} [insecureAllowUnsigned] Development only: skip signature checks. Never set in a shipped app.
+ * @property {string} [keysFile]     JSON file remembering NEXT keys announced by a validly signed manifest (key rotation). Optional; without it a rotation only lasts until restart.
  * @property {Function} [fetchManifest] Inject (url) => Promise<string> (tests).
  * @property {Object} [autoUpdater]  Inject an electron-updater instance (tests).
  * @property {Object} [logger]       Custom logger with info/warn/error.
@@ -54,6 +55,19 @@ function createUpdater(options = {}) {
     sig.publicKeyObject(options.publicKey); // throws now if the key is malformed
   }
   const au = options.autoUpdater || defaultFactory(options);
+
+  // Trusted keys: the embedded one, plus any NEXT key a validly signed manifest announced earlier (hariNextKey).
+  const trustedKeys = insecure ? [] : [options.publicKey];
+  if (options.keysFile) {
+    try { for (const k of JSON.parse(fs.readFileSync(options.keysFile, 'utf8')).keys || []) { sig.publicKeyObject(k); trustedKeys.push(k); } } catch { /* none yet */ }
+  }
+  function rememberKey(k) {
+    if (!k || trustedKeys.includes(k)) return;
+    trustedKeys.push(k);
+    log.info('update key rotation announced; new key now trusted');
+    if (options.keysFile) { try { fs.writeFileSync(options.keysFile, JSON.stringify({ keys: trustedKeys.slice(1) })); } catch (e) { log.warn('keys not saved', e); } }
+    emitter.emit('key-rotation', { publicKey: k });
+  }
 
   let beta = !!options.beta;
   if (options.settingsFile) {
@@ -103,7 +117,8 @@ function createUpdater(options = {}) {
   au.on('update-available', async (i) => {
     if (!insecure) {
       const cur = options.currentVersion || (au.currentVersion && (au.currentVersion.version || String(au.currentVersion))) || null;
-      const r = await sig.verifyAnnouncedUpdate({ info: i, publicKey: options.publicKey, currentVersion: cur, owner: options.owner, repo: options.repo, beta, fetch: options.fetchManifest });
+      const r = await sig.verifyAnnouncedUpdate({ info: i, publicKey: trustedKeys, currentVersion: cur, owner: options.owner, repo: options.repo, beta, fetch: options.fetchManifest });
+      if (r.ok) rememberKey(r.nextKey);
       if (!r.ok) {
         const e = Object.assign(new Error('Update refused: ' + r.reason), { code: 'UPDATE_SIGNATURE' });
         log.error('update refused', i && i.version, r.reason);

@@ -31,6 +31,18 @@ Point `package.json` at the vendored copy, for example:
 "dependencies": { "@builtbyhari/updater": "file:vendor/hari-app-kit/packages/updater" }
 ```
 
+All packages share one npm scope, `@builtbyhari/*` (`brand`, `electron-builder-base`, `face`, `local-api-base`, `nearby`, `ui`, `updater`). Main-process packages (`updater`, `local-api-base`, `nearby`) are CommonJS; renderer packages (`ui`, `face`, `brand`) are ES modules.
+
+**Updates in an app:** the updater and the UI speak the same words. States: `idle`, `checking`, `none`, `downloading`, `ready`, `paused`, `error`. Channels: `stable`, `beta`. In the main process:
+
+```js
+const { createUpdater, createUpdatesApi } = require('@builtbyhari/updater');
+const updater = createUpdater({ ...updateConfig, currentVersion: app.getVersion(), keysFile: path.join(userData, 'update-keys.json') });
+const updates = createUpdatesApi(updater); // getState(), check(), onChange(cb), getChannel(), setChannel('stable' | 'beta')
+```
+
+Expose `updates` to the renderer as `api.updates` (see `packages/ui/API.md`) and forward the UI's channel choice with `updates.setChannel`. An `'error'` event can never throw unhandled: the updater always has a default listener (log, state `error`). Local API: `createLocalApi({ appName, dataDir, writeEnabled })` answers `GET /v1` with the spec shape and has `rotateToken()`.
+
 Browser code links the files directly, for example `vendor/hari-app-kit/packages/ui/theme/hari-signature.css`. The README table lists what each package does and how to call it.
 
 ## 4. Update later

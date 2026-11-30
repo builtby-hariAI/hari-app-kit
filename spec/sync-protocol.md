@@ -99,8 +99,9 @@ Both MACs are compared in constant time. From here on, frames are encrypted (sec
 | First message | Conversation |
 |---|---|
 | `offer` | Sync (section 7) |
-| `caps` | Capability query ([device-roles.md](device-roles.md)). **Spec addition** |
-| `brain-req` | Home brain ([home-brain.md](home-brain.md)). **Spec addition** |
+| `caps` | Capability query ([device-roles.md](device-roles.md)). **Spec addition**, see [additions.md](additions.md) |
+| `brain-req` | Home brain ([home-brain.md](home-brain.md)). **Spec addition**, see [additions.md](additions.md) |
+| `wipe`, `unpair` | Hub control of a satellite ([additions.md](additions.md)). **Spec addition (proposal)** |
 
 Anything else: close.
 
@@ -116,9 +117,11 @@ I -> R  file* then end           (files R asked for)
 R -> I  file* then end           (files I asked for)
 ```
 
-Only these things travel: `memory.md`, the notes folder, and allowlisted settings. **Never**: `actions.log`, logs, tokens, pair keys, model files, the personality profile (see [persona.md](persona.md)), history. There is no code path that reads them.
+Only these things travel: `memory.md`, the notes folder, allowlisted settings, and **the personality profile only if the owner opted in** (see below). **Never**: `actions.log`, logs, tokens, pair keys, model files, history. There is no code path that reads them.
 
-Limits: memory at most 1 MiB, at most 5000 wanted paths, a note at most 2 MiB.
+**One persona rule (every spec file says the same):** the personality profile does **not** sync by default. It leaves the device only when `personality.meta.json` has `"sync": true` on the sending device (the owner ticked "sync this profile"; Hari did). Only the JSON value `true` counts; absent, `false` or any other value means no. Then the profile travels as the optional `persona` string field of `offer` and `reply` (the file's UTF-8 text, at most 256 KiB), and a receiver stores it only if its own `sync` flag is also true, replacing its copy when the sender's `updated` date is newer (ties: the larger text by UTF-8 bytes). Details and fixture: [persona.md](persona.md), `persona.json` `sync_rule`. The home brain never needs the profile to leave the hub (`use_persona`).
+
+Limits: memory at most 1 MiB **measured in UTF-8 bytes** (the schema's `maxLength: 1048576` counts code points and is only an upper bound: a sender checks bytes, so a worst-case message stays under the 4 MiB frame cap), at most 5000 wanted paths, a note at most 2 MiB. A sender whose `offer`/`reply` would not fit one frame must send less (for example a smaller manifest) rather than exceed 4 MiB.
 
 ### Memory
 
@@ -138,11 +141,15 @@ Each side keeps `base[peer]`: `{path: hash}` from the last good sync. A side **w
 | `base == remote hash` (only we changed it) | no, the peer will fetch |
 | Anything else (both changed) | yes, conflict |
 
-Applying a received file: check size and that sha256 equals the manifest hash, else reject. If we did not change it since `base`, write atomically (temp file then rename) and set mtime. On conflict, the winner is the newer `m`, ties by larger hash; the **loser is kept** as `name (conflict <device> <yyyymmdd-hhmmss>).ext` (device name cleaned to `[A-Za-z0-9_-]`, 30 characters), on both devices, with the same name so it converges. Deletes are not propagated yet (no tombstones): a note deleted on one device comes back from the other until it is deleted on both.
+Applying a received file: check size and that sha256 equals the manifest hash, else reject. If we did not change it since `base`, write atomically (temp file then rename) and set mtime. On conflict, the winner is the newer `m`, ties by larger hash; the **loser is kept** as `<name> (conflict <deviceName> <YYYY-MM-DD HHmm> UTC).<ext>` (`<name>` is the path without its extension, the extension keeps its case). It is built only from facts both devices know, so both create the **same file name** and converge:
+- `<deviceName>` = the name of the device the **losing** version came from (names are exchanged at pairing), each code point outside `[A-Za-z0-9_-]` replaced by one `_`, then cut to 30 characters;
+- the time = the **losing version's** `m` (mtime in the manifest), in **UTC**, as `YYYY-MM-DD HHmm` (24 hour, no seconds), followed by the literal ` UTC`. Never "now", never local time.
+
+Example: `Ideas/trip (conflict Test_Laptop 2025-11-30 1400 UTC).md`. Fixture: `notes-plan.json` `conflict_name`. Deletes are not propagated yet (no tombstones): a note deleted on one device comes back from the other until it is deleted on both.
 
 ### Settings
 
-Per-key last-writer-wins: `{ key: { value, updatedAt } }` with `updatedAt` in ms. Only keys on the allowlist (default `theme, accent, showBuiltByHari, locale, launchPad`) travel, and a key matching `token|secret|password|key|log|model|path|dir|auth` (case-insensitive) is refused even if allowlisted.
+Per-key last-writer-wins: `{ key: { value, updatedAt } }` with `updatedAt` in ms. **Tie-break:** when `updatedAt` is equal and the values differ, the value whose **canonical JSON** is larger (UTF-8 byte comparison, see memory-and-actions.md) wins, on both sides, so devices always converge. Canonical JSON = JSON text with object keys sorted, no whitespace, strings escaped as JSON.stringify does, integers without exponent. Only keys on the allowlist (default `theme, accent, showBuiltByHari, locale, launchPad`) travel, and a key matching `token|secret|password|key|log|model|path|dir|auth` (case-insensitive) is refused even if allowlisted.
 
 ## 8. Errors
 

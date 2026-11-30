@@ -7,6 +7,8 @@ tag="$1"; shift
 [ -n "$tag" ] || { echo "usage: $0 vX.Y.Z files..."; exit 2; }
 cd "$(dirname "$0")/.." || exit 1
 scripts/test.sh && scripts/scan.sh || exit 1
+# Licence gate: production dependency tree of the app (default template/; set APP_DIR). Needs npm ci --omit=dev done there.
+node scripts/licence-check.js "${APP_DIR:-template}" || { echo "licence gate failed"; exit 1; }
 # TODO: scripts/build-mac.sh (xcodebuild archive, ad-hoc sign, dmg + zip), then scripts/ram-check.sh App.app
 for f in "$@"; do shasum -a 256 "$f"; done
 echo "PLAN: gh release upload $tag $* --clobber"

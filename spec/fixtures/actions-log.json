@@ -5,8 +5,23 @@
     "{\"time\":\"2026-11-30T13:51:10Z\",\"action\":\"open_app\",\"target\":\"Notes\",\"brain\":\"cloud\",\"dry_run\":false,\"result\":\"denied\"}",
     "{\"time\":\"2026-11-30T13:52:00.250+00:00\",\"action\":\"move_to_trash\",\"target\":\"/Users/example/tmp\",\"brain\":\"local\",\"dry_run\":true,\"result\":\"ok\"}",
     "{\"time\":\"2026-11-30T14:05:00-06:00\",\"action\":\"undo_action\",\"target\":\"a1b2c3d4\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"undo_info\":{\"restored_to\":\"/Users/example/Downloads/old.zip\"}}"
+    ,"{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"add_note\",\"target\":\"Ideas/trip.md\",\"undo\":{\"kind\":\"trash_note\",\"id\":\"0a1b2c3d\",\"path\":\"Ideas/trip.md\"}}",
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"remember\",\"target\":\"memory.md\",\"undo\":{\"kind\":\"remove_memory_line\",\"id\":\"11223344\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"set_timer\",\"target\":\"timer\",\"undo\":{\"kind\":\"cancel_timer\",\"id\":\"55667788\"}}",
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"add_reminder\",\"target\":\"Shopping\",\"undo\":{\"kind\":\"cancel_reminder\",\"id\":\"99aabbcc\"}}",
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"cancel_timer\",\"target\":\"55667788\"}",
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"undo_action\",\"target\":\"0a1b2c3d\"}"
   ],
   "invalid": [
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"format_disk\",\"target\":\"x\"}", "reason": "action must be a tool name" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"move_to_trash\",\"target\":\"x\",\"undo\":\"garbage\"}", "reason": "undo must be an object" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"move_to_trash\",\"target\":\"x\",\"undo\":{\"kind\":\"format\",\"id\":\"a1b2c3d4\"}}", "reason": "unknown undo kind" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"move_to_trash\",\"target\":\"x\",\"undo\":{\"kind\":\"restore_from_trash\",\"id\":\"XYZ\"}}", "reason": "undo.id must be 8 hex characters" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"move_to_trash\",\"target\":\"x\",\"undo\":{\"kind\":\"cancel_timer\",\"id\":\"a1b2c3d4\"}}", "reason": "undo kind does not match action" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"add_note\",\"target\":\"x\",\"undo\":{\"kind\":\"trash_note\",\"id\":\"a1b2c3d4\",\"path\":\"../x.md\"}}", "reason": "undo.path must be a safe note path" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"remember\",\"target\":\"x\",\"undo\":{\"kind\":\"remove_memory_line\",\"id\":\"a1b2c3d4\",\"sha256\":\"zz\"}}", "reason": "undo.sha256 must be 64 hex characters" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":true,\"result\":\"ok\",\"action\":\"move_to_trash\",\"target\":\"x\",\"undo\":{\"kind\":\"restore_from_trash\",\"id\":\"a1b2c3d4\"}}", "reason": "undo only on ok lines that changed something" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00-06:00\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"action\":\"undo_action\",\"target\":\"not-an-id\"}", "reason": "undo_action target must be an 8-hex undo id" },
     {
       "line": "not json",
       "reason": "not json"
