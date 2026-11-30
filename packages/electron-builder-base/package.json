@@ -1,0 +1,8 @@
+{
+  "name": "@builtby-hari/electron-builder-base",
+  "version": "0.1.0",
+  "description": "Shared electron-builder config for apps Built by Hari",
+  "author": "Built by Hari",
+  "license": "MIT",
+  "files": ["electron-builder.base.yml"]
+}

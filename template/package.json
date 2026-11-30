@@ -1,0 +1,25 @@
+{
+  "name": "hello-app",
+  "version": "0.1.0",
+  "description": "Minimal Electron app that uses hari-app-kit (Built by Hari)",
+  "author": "Built by Hari",
+  "license": "MIT",
+  "main": "src/main.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/builtby-hariAI/hari-app-template.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@builtby-hari/updater": "file:../packages/updater",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
