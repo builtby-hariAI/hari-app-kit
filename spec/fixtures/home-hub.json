@@ -39,7 +39,8 @@
     "target_unreachable": 502,
     "unsupported": 501,
     "refused": 403,
-    "app_not_allowed": 403
+    "app_not_allowed": 403,
+    "control_off": 403
   },
   "token_derivation": {
     "rule": "token = base64url_no_padding(pairKey), pairKey = HKDF-SHA256(secret, salt = T, info = \"hariai-pairkey\", 32) from the sync-handshake pairing. The hub stores sha256(token) hex only.",
@@ -674,5 +675,8 @@
         }
       }
     }
+  ],
+  "optional_error_names": [
+    "control_off"
   ]
 }
