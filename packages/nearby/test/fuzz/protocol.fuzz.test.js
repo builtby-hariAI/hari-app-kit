@@ -11,7 +11,6 @@ const { EventEmitter } = require('node:events');
 const P = require('../../src/protocol');
 const { sanitizeFileName, uniquePath } = require('../../src/safe-name');
 const H = require('./fuzz-helper');
-const bug = H.bugTest(test);
 
 const FP = 'a'.repeat(64);
 const INFO = { alias: 'Laptop', version: '2.0', deviceModel: 'Win', deviceType: 'desktop', fingerprint: FP, port: 53317, protocol: 'https', download: false };
@@ -20,7 +19,6 @@ const PREPARE = { info: INFO, files: { f1: { id: 'f1', fileName: 'a.txt', size: 
 const WIN_DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 
 // Names with a known sanitizer bug are filtered out of the property loop (see the skipped reproducers).
-const knownNameBug = (out) => WIN_DEVICE.test(out.split('.')[0]) && out.includes('.') || /[\ud800-\udbff]$|^[\udc00-\udfff]/.test(out) || /[\s.]$/.test(out);
 
 test('fuzz parseInfo: never throws, output bounded and well-formed', async () => {
   await H.fuzz('parseInfo', (rng) => {
@@ -77,7 +75,6 @@ test('fuzz sanitizeFileName: always a single safe name', async () => {
     assert.ok(out.length > 0 && out.length <= 180 + 0, 'length ' + out.length);
     assert.ok(!/[\\/]/.test(out) && !/[\u0000-\u001f\u007f<>:"|?*]/.test(out), 'unsafe char in ' + JSON.stringify(out));
     assert.ok(out !== '.' && out !== '..' && !out.startsWith('.') || out.startsWith('_'), 'dot name ' + JSON.stringify(out));
-    if (knownNameBug(out)) return; // skipped reproducers below
     assert.ok(!WIN_DEVICE.test(out.split('.')[0]), 'device name ' + JSON.stringify(out));
     assert.equal(sanitizeFileName(out), out, 'not idempotent for ' + JSON.stringify(out));
   });
@@ -90,7 +87,7 @@ test('fuzz uniquePath: result stays directly inside the save folder and never ov
       const name = H.mutateText(rng, rng.pick(['a.txt', '../x.txt', '..\\..\\y', 'dir/z.bin', 'CON', 'q']));
       const p = uniquePath(dir, name);
       assert.equal(path.dirname(p), path.resolve(dir), 'escaped: ' + p + ' for ' + H.brief(name));
-      assert.ok(!fs.existsSync(p), 'would overwrite ' + p);
+      assert.equal(fs.statSync(p).size, 0, 'would overwrite ' + p); // uniquePath reserves the name with an empty file
       if (rng.bool(0.3) && fs.readdirSync(dir).length < 20) fs.writeFileSync(p, 'x'); // make the next collision likely, but keep the folder small
     }, { minCases: 80 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -135,18 +132,18 @@ test('fuzz multicast announce handler: garbage datagrams never crash, only valid
 });
 
 // ---------- known bugs (minimal reproducers, skipped until the product code is fixed) ----------
-bug('BUG nearby/src/safe-name.js:21 sanitizeFileName keeps a Windows device name before the first dot (CON.tar.gz, NUL.txt.bak)', () => {
+test('nearby/src/safe-name.js:21 sanitizeFileName keeps a Windows device name before the first dot (CON.tar.gz, NUL.txt.bak)', () => {
   for (const n of ['CON.tar.gz', 'nul.txt.bak', 'COM1.a.b']) assert.ok(!WIN_DEVICE.test(sanitizeFileName(n).split('.')[0]), n);
 });
-bug('BUG nearby/src/safe-name.js:22 length cut can split a surrogate pair (invalid UTF-16 file name)', () => {
+test('nearby/src/safe-name.js:22 length cut can split a surrogate pair (invalid UTF-16 file name)', () => {
   const out = sanitizeFileName('a'.repeat(179) + '\u{1F600}z');
   assert.ok(!/[\ud800-\udbff]$/.test(out), JSON.stringify(out.slice(-3)));
 });
-bug('BUG nearby/src/safe-name.js:22 length cut can leave a trailing dot or space (stripped by Windows, so two names can collide)', () => {
+test('nearby/src/safe-name.js:22 length cut can leave a trailing dot or space (stripped by Windows, so two names can collide)', () => {
   const out = sanitizeFileName('a'.repeat(179) + '.' + 'b'.repeat(17));
   assert.ok(!/[\s.]$/.test(out), JSON.stringify(out.slice(-3)));
 });
-bug('BUG nearby/src/protocol.js:26 parseInfo accepts a boolean/array port via Number() coercion (true -> port 1)', () => {
+test('nearby/src/protocol.js:26 parseInfo accepts a boolean/array port via Number() coercion (true -> port 1)', () => {
   assert.equal(P.parseInfo({ ...INFO, port: true }), null);
   assert.equal(P.parseInfo({ ...INFO, port: [80] }), null);
 });

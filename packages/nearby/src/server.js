@@ -51,13 +51,28 @@ function createReceiver(opts) {
     res.end(data);
   }
 
+  // Send the answer first, then close. The rest of an over-long body is read and thrown away for a short time
+  // (bounded in bytes and seconds): destroying a socket that still has unread data makes the peer see a reset and
+  // lose the answer. After the cap the socket is cut.
+  function replyAndClose(res, req, code, body) {
+    res.setHeader('connection', 'close');
+    let drained = 0;
+    const cut = setTimeout(() => { try { req.socket.destroy(); } catch { /* gone */ } }, 3000);
+    cut.unref();
+    req.on('data', (c) => { drained += c.length; if (drained > 8 * MB) { try { req.socket.destroy(); } catch { /* gone */ } } });
+    req.on('close', () => clearTimeout(cut));
+    req.resume();
+    return reply(res, code, body);
+  }
+
   function readJson(req, limit = 4 * MB) {
     return new Promise((resolve, reject) => {
       const chunks = []; let n = 0;
       const idle = setTimeout(() => { reject(new Error('body_timeout')); req.destroy(); }, bodyTimeoutMs); // a slow-loris body cannot hold a slot forever
       idle.unref();
       req.on('close', () => clearTimeout(idle));
-      req.on('data', (c) => { n += c.length; if (n > limit) { reject(new Error('too_big')); req.destroy(); } else chunks.push(c); });
+      // At the limit the body is no longer stored; the caller answers 413 and then closes the connection (so the reply is delivered).
+      req.on('data', (c) => { n += c.length; if (n > limit) { chunks.length = 0; reject(Object.assign(new Error('too_big'), { tooBig: true })); } else if (n <= limit) chunks.push(c); });
       req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { reject(e); } });
       req.on('error', reject);
     });
@@ -112,7 +127,7 @@ function createReceiver(opts) {
       pinFails.delete(ip);
     }
     let body;
-    try { body = await readJson(req); } catch { return reply(res, 400, { message: 'Invalid body' }); }
+    try { body = await readJson(req); } catch (e) { return e && e.tooBig ? replyAndClose(res, req, 413, { message: 'Body too large' }) : reply(res, 400, { message: 'Invalid body' }); }
     const parsed = P.parsePrepareUpload(body, { maxFiles });
     if (!parsed) return reply(res, 400, { message: 'Invalid body' });
     // the claimed identity must be the presented certificate (no alias or fingerprint spoofing)
@@ -235,7 +250,9 @@ function createReceiver(opts) {
     try {
       if (req.method === 'GET' && p === `${P.API}/info`) { const { port, protocol, announce, ...i } = getInfo(); return reply(res, 200, i); }
       if (req.method === 'POST' && p === `${P.API}/register`) {
-        const info = P.parseInfo(await readJson(req, MB));
+        let rawInfo;
+        try { rawInfo = await readJson(req, MB); } catch (e) { return e && e.tooBig ? replyAndClose(res, req, 413, { message: 'Body too large' }) : reply(res, 400, { message: 'Invalid body' }); }
+        const info = P.parseInfo(rawInfo);
         if (!info) return reply(res, 400, { message: 'Invalid body' });
         const rfp = useHttp ? null : peerFingerprint(req);
         // only list a peer that proves the fingerprint it claims (certificate presented and equal)

@@ -14,7 +14,6 @@ const crypto = require('node:crypto');
 const { createReceiver } = require('../../src/server');
 const P = require('../../src/protocol');
 const H = require('./fuzz-helper');
-const bug = H.bugTest(test);
 
 const FP = 'c'.repeat(64);
 const SENDER = { alias: 'Fuzzer', version: '2.0', deviceModel: null, deviceType: 'headless', fingerprint: FP, port: 1, protocol: 'http' };
@@ -63,7 +62,7 @@ test('fuzz receiver: mutated register / prepare-upload / cancel / info never 500
       else if (kind === 2) r = await req(t.port, 'POST', `${P.API}/prepare-upload?pin=${enc(rng.bool(0.5) ? '123456' : H.mutateText(rng, '123456'))}`, { body: rng.bool(0.5) ? H.mutateJson(rng, body) : H.mutateText(rng, JSON.stringify(body)) });
       else if (kind === 3) r = await req(t.port, 'POST', `${P.API}/cancel?sessionId=${enc(rng.hex(rng.range(0, 40)))}`);
       else r = await req(t.port, rng.pick(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']), rng.pick([`${P.API}/info`, `${P.API}/register`, '/', '/x/../y', `${P.API}/upload`, `${P.API}/prepare-upload`]), { body: rng.bool() ? H.mutateText(rng, '{}') : undefined });
-      if (r.status === 500 && r.path === `${P.API}/register` && !isJson(r.sent)) r.status = 400; // known bug (register + malformed JSON answers 500): BUG test at the bottom
+      if (r.status === 500 && r.path === `${P.API}/register` && !isJson(r.sent)) r.status = 400;
       assert.ok(TYPED.has(r.status) || r.status === 0, `status ${r.status} must be a typed HTTP error (${r.path} ${H.brief(r.sent)})`);
       if (r.status >= 400 && r.json) assert.equal(typeof r.json.message, 'string');
       // a session opened by an accepted prepare must be cancellable, so the fuzz run never fills maxSessions
@@ -147,14 +146,14 @@ test('fuzz receiver: oversized and truncated bodies are cut off early and leave 
 });
 
 // ---------- known bugs ----------
-bug('BUG nearby/src/server.js:53 readJson destroys the socket at the size limit, so the 413/400 reply is never delivered (client sees a reset)', async () => {
+test('nearby/src/server.js:53 readJson destroys the socket at the size limit, so the 413/400 reply is never delivered (client sees a reset)', async () => {
   const t = await setup({ pin: false });
   try {
     const r = await req(t.port, 'POST', `${P.API}/register`, { body: '{"alias":"' + 'x'.repeat(2 * 1024 * 1024) + '"}' });
     assert.equal(r.status, 413);
   } finally { t.done(); }
 });
-bug('BUG nearby/src/server.js:214 POST /register with malformed JSON answers 500 (prepare-upload answers 400)', async () => {
+test('nearby/src/server.js:214 POST /register with malformed JSON answers 500 (prepare-upload answers 400)', async () => {
   const t = await setup({ pin: false });
   try {
     for (const b of ['{', 'not json', '', '{"alias":']) assert.equal((await req(t.port, 'POST', `${P.API}/register`, { body: b })).status, 400, JSON.stringify(b));
