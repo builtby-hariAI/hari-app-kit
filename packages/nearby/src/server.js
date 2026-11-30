@@ -33,6 +33,7 @@ function createReceiver(opts) {
     onIncoming, onProgress = () => {}, onReceived = () => {}, onPeerSeen = () => {}, onEvent = () => {},
     isTrusted = () => false, // (fingerprint) => true for the owner's own paired devices: they may skip the PIN
     maxSessions = 4, markFile = markReceived,
+    rotatePin = null, // () => void: called when too many wrong PINs were typed (the owner's app picks a new PIN)
     notifyCancel = null, // (target) => Promise; default POSTs LocalSend v2 /cancel to the sender (best effort)
     useHttp = false, allowInsecureHttp = false, // plain HTTP exists for tests only and must be opted into twice
   } = opts;
@@ -42,6 +43,20 @@ function createReceiver(opts) {
   const sockets = new Set(); // every open connection, so close() can cut them all
   const sessions = new Map(); // sessionId -> session; at most one per peer
   const pinFails = new Map(); // ip -> { n, until }
+  // PIN guessing is limited across ALL sources, not only per address (an attacker can rotate addresses): after
+  // PIN_FAIL_LIMIT wrong PINs in total the PIN is rotated and pairing is locked for PIN_LOCK_MS.
+  const PIN_FAIL_LIMIT = 5; const PIN_LOCK_MS = 60000;
+  let globalFails = 0; let lockedUntil = 0;
+  let ownPin = typeof pin === 'string' ? pin : null; // a fixed PIN given as a string is held (and rotated) here
+  const currentPin = () => (typeof pin === 'function' ? pin() : ownPin);
+  function pinFailed() {
+    globalFails += 1;
+    if (globalFails >= PIN_FAIL_LIMIT) {
+      globalFails = 0; lockedUntil = Date.now() + PIN_LOCK_MS; pinFails.clear();
+      if (typeof rotatePin === 'function') { try { rotatePin(); } catch { /* the lock still holds */ } } else if (ownPin !== null) ownPin = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      onEvent({ type: 'pin-locked', seconds: PIN_LOCK_MS / 1000 });
+    }
+  }
 
   const resolveDir = () => path.resolve(typeof downloadsDir === 'function' ? downloadsDir() : downloadsDir);
 
@@ -115,13 +130,18 @@ function createReceiver(opts) {
     const peerFp = requirePeer(req, res);
     if (peerFp === undefined) return;
     const trusted = !!(peerFp && isTrusted(peerFp));
-    if (pin && !trusted) {
+    const curPin = currentPin();
+    if (curPin && !trusted) {
+      if (Date.now() < lockedUntil) return reply(res, 429, { message: 'Pairing is locked, try again later' });
       const fail = pinFails.get(ip);
       if (fail && fail.n >= 5 && Date.now() < fail.until) return reply(res, 429, { message: 'Too many requests' });
       const given = url.searchParams.get('pin');
-      if (given == null || !safeEq(given, pin)) {
+      if (given == null || !safeEq(given, curPin)) {
         const f = pinFails.get(ip) && Date.now() < pinFails.get(ip).until ? pinFails.get(ip) : { n: 0 };
-        f.n += 1; f.until = Date.now() + 60000; pinFails.set(ip, f);
+        f.n += 1; f.until = Date.now() + 60000;
+        if (pinFails.size >= 1000 && !pinFails.has(ip)) { const now = Date.now(); for (const [k, v] of pinFails) if (v.until <= now) pinFails.delete(k); if (pinFails.size >= 1000) pinFails.delete(pinFails.keys().next().value); }
+        pinFails.set(ip, f);
+        if (given != null) pinFailed();
         return reply(res, 401, { message: given == null ? 'PIN required' : 'Invalid PIN' });
       }
       pinFails.delete(ip);
