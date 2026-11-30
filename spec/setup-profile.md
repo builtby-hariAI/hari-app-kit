@@ -1,7 +1,7 @@
 <!-- Built by Hari - MIT License -->
 # Setup profile (spec 1, addition)
 
-Package: `packages/setup` (`@hari/setup`, Node built-ins only, local only, no network, no secrets, no personal data).
+Package: `packages/setup` (`@builtbyhari/setup`, Node built-ins only, local only, no network, no secrets, no personal data).
 Lets anyone who installs an app Built by Hari choose their own setup. The profile is the single source of truth; the decision engine turns it into "what to start".
 
 ## Roles (names differ from [device-roles.md](device-roles.md))
