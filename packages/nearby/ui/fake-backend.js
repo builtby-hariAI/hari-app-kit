@@ -3,7 +3,7 @@
 export function createFakeBackend() {
   const subs = { peers: [], progress: [] };
   let peers = [
-    { id: 'ls:1', alias: 'Alex's iPhone', deviceType: 'mobile', deviceModel: 'Apple', transports: ['localsend'], address: '192.168.1.40', port: 53317 },
+    { id: 'ls:1', alias: 'Alex iPhone', deviceType: 'mobile', deviceModel: 'Apple', transports: ['localsend'], address: '192.168.1.40', port: 53317 },
     { id: 'ls:2', alias: 'Living Room Mac', deviceType: 'desktop', deviceModel: 'macOS', transports: ['localsend', 'taildrop'], address: '192.168.1.12', port: 53317 },
     { id: 'ts:pixel', alias: 'pixel', deviceType: 'mobile', deviceModel: 'Android', transports: ['taildrop'], address: '100.64.0.9', port: null },
   ];
