@@ -97,7 +97,7 @@ test('fuzz raw bytes: garbage request lines, headers and bodies never crash or r
       assert.ok(TYPED.has(r.status) || r.status === 0, `status ${r.status}`);
     }, { maxCaseMs: 400 });
     assert.deepEqual(x.hits, [], 'a handler ran for garbage input');
-    const ok = await raw(x.port, `GET /v1/health HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${x.api.token}\r\nConnection: close\r\n\r\n`);
+    const ok = await raw(x.port, `GET /v1/ping HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${x.api.token}\r\nConnection: close\r\n\r\n`);
     assert.equal(ok.status, 200, 'server must still answer');
   } finally { await x.done(); }
 });
