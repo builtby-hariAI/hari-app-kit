@@ -1,0 +1,203 @@
+{
+  "$comment": "Built by Hari - MIT License. Tool schemas v1. Names come from docs/CONVENTIONS.md. input_schema is the Anthropic Messages tool format (JSON Schema), so one definition feeds Claude and Ollama.",
+  "spec": 1,
+  "tools": [
+    {
+      "name": "system_stats",
+      "description": "Live CPU, GPU, RAM, temperatures, disks and battery. Read-only.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Output follows PC Manager live.json (schema: 1). On a satellite with no PC Manager the tool is absent, not failing."
+    },
+    {
+      "name": "add_note",
+      "description": "Save a Markdown note in the notes folder. Never overwrites: an existing path gets a numbered copy.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(?!/)(?!.*(^|/)\\.{1,2}(/|$))[^\\\\:\\u0000]+\\.(md|txt)$", "description": "Relative path inside the notes folder, forward slashes, .md or .txt." },
+          "content": { "type": "string", "maxLength": 2097152 }
+        },
+        "required": ["path", "content"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+    },
+    {
+      "name": "read_notes",
+      "description": "List notes, read one note, or search note text. Read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "maxLength": 300, "description": "Read this note." },
+          "query": { "type": "string", "maxLength": 200, "description": "Case-insensitive text search." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "additionalProperties": false
+      },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "remember",
+      "description": "Add one fact to memory.md. Refuses secret-looking text.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fact": { "type": "string", "minLength": 1, "maxLength": 500, "description": "One line, no passwords, keys, card or health identifiers." },
+          "source": { "type": "string", "enum": ["claude", "local", "owner"] }
+        },
+        "required": ["fact"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": true, "pauses_in_game_mode": false,
+      "notes": "If source is omitted the runtime sets it from the active brain (claude or local)."
+    },
+    {
+      "name": "open_app",
+      "description": "Launch an installed app by name.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "required": ["name"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": true
+    },
+    {
+      "name": "open_file",
+      "description": "Open a file or folder with its default app.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 1024 } },
+        "required": ["path"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": true
+    },
+    {
+      "name": "find_files",
+      "description": "Search for files by name. Read-only; never reads file contents.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "folder": { "type": "string", "maxLength": 1024 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 }
+        },
+        "required": ["query"], "additionalProperties": false
+      },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": true
+    },
+    {
+      "name": "move_to_trash",
+      "description": "Move files or folders to the Recycle Bin / Trash. Never a permanent delete. Set dry_run to preview.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "paths": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 1024 }, "minItems": 1, "maxItems": 100 },
+          "dry_run": { "type": "boolean" }
+        },
+        "required": ["paths"], "additionalProperties": false
+      },
+      "effect": "destructive", "undoable": true, "pauses_in_game_mode": true
+    },
+    {
+      "name": "frontmost_app",
+      "description": "Name of the app currently in front. Read-only.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "run_shortcut",
+      "description": "Run a shortcut or action the owner listed in Settings. Any name not on the list is refused.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 }, "input": { "type": "string", "maxLength": 2000 } },
+        "required": ["name"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": true
+    },
+    {
+      "name": "show_widget",
+      "description": "Show an on-screen widget (clock, timer, stats, list).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" },
+          "kind": { "type": "string", "enum": ["clock", "timer", "stats", "list", "text"] },
+          "data": { "type": "object" }
+        },
+        "required": ["id", "kind"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "update_widget",
+      "description": "Change the data of a widget that is showing.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" }, "data": { "type": "object" } },
+        "required": ["id", "data"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "remove_widget",
+      "description": "Remove a widget.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" } },
+        "required": ["id"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "list_widgets",
+      "description": "List widgets that are showing. Read-only.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false
+    },
+    {
+      "name": "game_mode",
+      "description": "Whether Game Mode is on (PC Manager). While on, the assistant pauses heavy work. Read-only for the assistant.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Output: {active:boolean, since:string|null}. If PC Manager is absent, the runtime answers from its own full-screen-game check."
+    },
+    {
+      "name": "set_timer",
+      "description": "Start a timer. Extension tool (spec v1), not in CONVENTIONS.md.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "seconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+          "label": { "type": "string", "maxLength": 100 }
+        },
+        "required": ["seconds"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+    },
+    {
+      "name": "add_reminder",
+      "description": "Add a reminder or list item. Extension tool (spec v1), not in CONVENTIONS.md.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "list": { "type": "string", "maxLength": 60 },
+          "due": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2})?)?$" }
+        },
+        "required": ["text"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+    },
+    {
+      "name": "undo_action",
+      "description": "Undo one earlier action using its actions.log undo record. Extension tool (spec v1), not in CONVENTIONS.md.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "action_id": { "type": "string", "pattern": "^[0-9a-f]{8}$" } },
+        "required": ["action_id"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false
+    }
+  ],
+  "forbidden": ["shell", "run_command", "exec", "delete_file", "permanent_delete"],
+  "forbidden_note": "No tool may run arbitrary commands or delete permanently. The runtime refuses to register a tool with one of these names."
+}

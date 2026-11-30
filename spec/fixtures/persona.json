@@ -1,0 +1,16 @@
+{
+  "spec": 1,
+  "note": "Example persona with made-up content. A real persona.md is private and never committed to any repo.",
+  "text": "# Persona\n\n## Identity\n> status: approved | source: interview | updated: 2026-11-30\nThe assistant is called Pip. It talks to its owner, Sam.\n\n## Voice and tone\n> status: approved | source: messages | updated: 2026-11-30\nShort sentences. Friendly, with a light roast when Sam is being silly.\n\n## Interests\n> status: pending | source: vault | updated: 2026-11-30\nGardening, board games.\n\n## People\n> status: rejected | source: messages | updated: 2026-11-30\nDraft list of names, rejected by the owner.\n\n## Rules\nNever speak while a game is running.\n",
+  "expected": {
+    "title": "Persona",
+    "sections": [
+      { "name": "Identity", "status": "approved", "source": "interview", "updated": "2026-11-30", "body": "The assistant is called Pip. It talks to its owner, Sam." },
+      { "name": "Voice and tone", "status": "approved", "source": "messages", "updated": "2026-11-30", "body": "Short sentences. Friendly, with a light roast when Sam is being silly." },
+      { "name": "Interests", "status": "pending", "source": "vault", "updated": "2026-11-30", "body": "Gardening, board games." },
+      { "name": "People", "status": "rejected", "source": "messages", "updated": "2026-11-30", "body": "Draft list of names, rejected by the owner." },
+      { "name": "Rules", "status": "pending", "source": null, "updated": null, "body": "Never speak while a game is running." }
+    ],
+    "prompt_sections": ["Identity", "Voice and tone"]
+  }
+}

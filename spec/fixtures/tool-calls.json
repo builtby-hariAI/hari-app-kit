@@ -1,0 +1,35 @@
+{
+  "spec": 1,
+  "calls": {
+    "system_stats": { "valid": [{}], "invalid": [{ "x": 1 }] },
+    "add_note": {
+      "valid": [{ "path": "Ideas/trip.md", "content": "# Trip\nPack light." }],
+      "invalid": [{ "path": "../x.md", "content": "a" }, { "path": "a.exe", "content": "a" }, { "path": "a.md" }, { "path": "C:\\a.md", "content": "a" }]
+    },
+    "read_notes": { "valid": [{}, { "path": "a.md" }, { "query": "trip", "limit": 5 }], "invalid": [{ "limit": 0 }, { "limit": 101 }] },
+    "remember": {
+      "valid": [{ "fact": "Likes tea" }, { "fact": "Likes tea", "source": "owner" }],
+      "invalid": [{}, { "fact": "" }, { "fact": "Likes tea", "source": "robot" }]
+    },
+    "open_app": { "valid": [{ "name": "Notes" }], "invalid": [{}, { "name": "" }] },
+    "open_file": { "valid": [{ "path": "C:\\Users\\example\\a.pdf" }], "invalid": [{}] },
+    "find_files": { "valid": [{ "query": "invoice" }, { "query": "invoice", "folder": "D:\\Docs", "limit": 20 }], "invalid": [{ "limit": 5 }, { "query": "a", "limit": 500 }] },
+    "move_to_trash": {
+      "valid": [{ "paths": ["C:\\Users\\example\\old.zip"] }, { "paths": ["/Users/example/tmp"], "dry_run": true }],
+      "invalid": [{ "paths": [] }, { "paths": "a" }, { "path": "a" }]
+    },
+    "frontmost_app": { "valid": [{}], "invalid": [{ "x": 1 }] },
+    "run_shortcut": { "valid": [{ "name": "Good Morning" }, { "name": "Log water", "input": "250 ml" }], "invalid": [{}] },
+    "show_widget": { "valid": [{ "id": "t1", "kind": "timer", "data": { "seconds": 600 } }], "invalid": [{ "id": "T 1", "kind": "timer" }, { "id": "t1", "kind": "video" }] },
+    "update_widget": { "valid": [{ "id": "t1", "data": { "seconds": 300 } }], "invalid": [{ "id": "t1" }] },
+    "remove_widget": { "valid": [{ "id": "t1" }], "invalid": [{}] },
+    "list_widgets": { "valid": [{}], "invalid": [{ "x": 1 }] },
+    "game_mode": { "valid": [{}], "invalid": [{ "set": true }] },
+    "set_timer": { "valid": [{ "seconds": 600 }, { "seconds": 90, "label": "tea" }], "invalid": [{ "seconds": 0 }, { "seconds": 1.5 }, { "label": "x" }] },
+    "add_reminder": {
+      "valid": [{ "text": "Buy milk", "list": "Shopping" }, { "text": "Call back", "due": "2026-12-01T09:00:00-06:00" }],
+      "invalid": [{ "text": "" }, { "text": "x", "due": "tomorrow" }]
+    },
+    "undo_action": { "valid": [{ "action_id": "a1b2c3d4" }], "invalid": [{ "action_id": "nope" }, {}] }
+  }
+}
