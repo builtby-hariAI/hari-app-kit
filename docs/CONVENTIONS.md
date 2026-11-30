@@ -41,3 +41,5 @@ Agents use these names with the same meaning on every platform:
 | `run_shortcut` | Only shortcuts/actions the owner listed in Settings |
 | `show_widget`, `update_widget`, `remove_widget`, `list_widgets` | On-screen widgets |
 | `game_mode` | PC Manager: on/off (AI pauses while on) |
+
+Full schemas, protocols and golden fixtures for all of the above: [../spec/README.md](../spec/README.md). Design: [DESIGN.md](DESIGN.md).
