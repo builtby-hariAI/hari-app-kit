@@ -1,0 +1,14 @@
+{
+  "spec": 1,
+  "valid": [
+    "{\"time\":\"2026-11-30T13:50:00-06:00\",\"action\":\"move_to_trash\",\"target\":\"C:\\\\Users\\\\example\\\\Downloads\\\\old.zip\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"undo\":{\"kind\":\"restore_from_trash\",\"id\":\"a1b2c3d4\"}}",
+    "{\"time\":\"2026-11-30T13:51:10Z\",\"action\":\"open_app\",\"target\":\"Notes\",\"brain\":\"cloud\",\"dry_run\":false,\"result\":\"denied\"}",
+    "{\"time\":\"2026-11-30T13:52:00.250+00:00\",\"action\":\"move_to_trash\",\"target\":\"/Users/example/tmp\",\"brain\":\"local\",\"dry_run\":true,\"result\":\"ok\"}"
+  ],
+  "invalid": [
+    { "line": "not json", "reason": "not json" },
+    { "line": "{\"time\":\"2026-11-30 13:50\",\"action\":\"open_app\",\"target\":\"x\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\"}", "reason": "time must be ISO 8601 with offset" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00Z\",\"action\":\"open_app\",\"target\":\"x\",\"brain\":\"robot\",\"dry_run\":false,\"result\":\"ok\"}", "reason": "brain must be cloud or local" },
+    { "line": "{\"time\":\"2026-11-30T13:50:00Z\",\"action\":\"open_app\",\"target\":\"x\",\"brain\":\"local\",\"dry_run\":false,\"result\":\"ok\",\"prompt\":\"what the user said\"}", "reason": "unknown field: prompt" }
+  ]
+}

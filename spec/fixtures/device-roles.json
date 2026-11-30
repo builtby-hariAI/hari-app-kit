@@ -1,0 +1,30 @@
+{
+  "spec": 1,
+  "note": "Rules: a device alone is 'solo' (its own hub). When paired, the user picks the hub; the others are satellites. Cards are friendly 'add this' prompts, never errors. Card rules: add_model if no local model and no reachable hub brain; add_tailscale if neither Tailscale nor LAN mode is on; add_voice if no voice; paused_game_mode if Game Mode is on.",
+  "scenarios": [
+    { "name": "friend: one PC, nothing else",
+      "devices": [{ "name": "Friend PC", "has": { "model": false, "tailscale": false, "lan": false, "voice": false }, "game_mode": false, "hub": true }],
+      "expected": { "Friend PC": { "role": "solo", "cards": ["add_model", "add_tailscale", "add_voice"] } } },
+    { "name": "friend: PC with model, no Tailscale",
+      "devices": [{ "name": "Friend PC", "has": { "model": true, "tailscale": false, "lan": false, "voice": true }, "game_mode": false, "hub": true }],
+      "expected": { "Friend PC": { "role": "solo", "cards": ["add_tailscale"] } } },
+    { "name": "Hari: Mac hub, iPhone satellite with no local model",
+      "devices": [
+        { "name": "Mac", "has": { "model": true, "tailscale": true, "lan": false, "voice": true }, "game_mode": false, "hub": true },
+        { "name": "iPhone", "has": { "model": false, "tailscale": true, "lan": false, "voice": true }, "game_mode": false, "hub": false }
+      ],
+      "expected": { "Mac": { "role": "hub", "cards": [] }, "iPhone": { "role": "satellite", "cards": [] } } },
+    { "name": "PC is the hub and is in Game Mode",
+      "devices": [
+        { "name": "PC", "has": { "model": true, "tailscale": true, "lan": false, "voice": true }, "game_mode": true, "hub": true },
+        { "name": "Phone", "has": { "model": false, "tailscale": true, "lan": false, "voice": true }, "game_mode": false, "hub": false }
+      ],
+      "expected": { "PC": { "role": "hub", "cards": ["paused_game_mode"] }, "Phone": { "role": "satellite", "cards": [] } } },
+    { "name": "second device appears later and joins as a satellite",
+      "devices": [
+        { "name": "PC", "has": { "model": true, "tailscale": true, "lan": false, "voice": false }, "game_mode": false, "hub": true },
+        { "name": "Laptop", "has": { "model": false, "tailscale": false, "lan": true, "voice": false }, "game_mode": false, "hub": false }
+      ],
+      "expected": { "PC": { "role": "hub", "cards": ["add_voice"] }, "Laptop": { "role": "satellite", "cards": ["add_voice"] } } }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "spec": 1,
+  "discovery": {
+    "schema": "discovery",
+    "body": { "apiVersion": 1, "app": "pc-manager", "host": "127.0.0.1", "port": 53124, "tokenPath": "C:\\Users\\example\\AppData\\Local\\BuiltByHari\\pc-manager\\api.token", "pid": 4242 }
+  },
+  "exchanges": [
+    { "name": "root", "request": { "method": "GET", "path": "/v1", "auth": true }, "response": { "status": 200, "schema": "root",
+      "body": { "api": "pc-manager-local", "apiVersion": 1, "appVersion": "0.2.0", "readOnly": true, "endpoints": ["/v1/system_stats", "/v1/game_mode"] } } },
+    { "name": "game mode on", "request": { "method": "GET", "path": "/v1/game_mode", "auth": true }, "response": { "status": 200, "schema": "game_mode",
+      "body": { "active": true, "since": "2026-11-30T13:00:00-06:00" } } },
+    { "name": "game mode off", "request": { "method": "GET", "path": "/v1/game_mode", "auth": true }, "response": { "status": 200, "schema": "game_mode",
+      "body": { "active": false } } },
+    { "name": "system stats", "request": { "method": "GET", "path": "/v1/system_stats", "auth": true }, "response": { "status": 200, "schema": "system_stats",
+      "body": { "schema": 1, "cpu": { "load": 12.5 }, "ram": { "used_gb": 9.1, "total_gb": 32 } } } },
+    { "name": "memory list", "request": { "method": "GET", "path": "/v1/memory", "auth": true }, "response": { "status": 200, "schema": "memory",
+      "body": { "count": 1, "entries": [{ "fact": "Likes tea", "source": "owner", "date": "2026-11-01" }] } } },
+    { "name": "notes list", "request": { "method": "GET", "path": "/v1/notes", "auth": true }, "response": { "status": 200, "schema": "notes_list",
+      "body": { "notes": [{ "path": "Ideas/trip.md", "size": 120, "modified": "2026-11-30T19:50:00.000Z" }] } } },
+    { "name": "one note", "request": { "method": "GET", "path": "/v1/notes?path=Ideas/trip.md", "auth": true }, "response": { "status": 200, "schema": "note",
+      "body": { "path": "Ideas/trip.md", "content": "# Trip\nPack light.\n" } } },
+    { "name": "note outside the folder", "request": { "method": "GET", "path": "/v1/notes?path=../secret.md", "auth": true }, "response": { "status": 404, "schema": "error", "body": { "error": "not_found" } } },
+    { "name": "write refused while read-only", "request": { "method": "POST", "path": "/v1/memory", "auth": true, "contentType": "application/json", "body": { "fact": "Likes tea", "source": "claude" } },
+      "response": { "status": 403, "schema": "error", "body": { "error": "read_only" } } },
+    { "name": "write accepted when enabled", "request": { "method": "POST", "path": "/v1/memory", "auth": true, "writeEnabled": true, "contentType": "application/json", "body": { "fact": "Likes tea", "source": "claude", "date": "2026-11-30" } },
+      "response": { "status": 201, "schema": "memory_written", "body": { "ok": true, "entry": { "fact": "Likes tea", "source": "claude", "date": "2026-11-30" } } } },
+    { "name": "secret-looking fact refused", "request": { "method": "POST", "path": "/v1/memory", "auth": true, "writeEnabled": true, "contentType": "application/json", "body": { "fact": "password: hunter2", "source": "claude" } },
+      "response": { "status": 400, "schema": "error", "body": { "error": "invalid_entry", "detail": "fact looks like a secret; memory never stores those" } } },
+    { "name": "missing token", "request": { "method": "GET", "path": "/v1/game_mode", "auth": false }, "response": { "status": 401, "schema": "error", "body": { "error": "unauthorized" } } },
+    { "name": "unknown route", "request": { "method": "GET", "path": "/v1/nope", "auth": true }, "response": { "status": 404, "schema": "error", "body": { "error": "not_found" } } },
+    { "name": "wrong method", "request": { "method": "DELETE", "path": "/v1/notes", "auth": true }, "response": { "status": 405, "schema": "error", "body": { "error": "method_not_allowed" } } }
+  ],
+  "refusals": [
+    { "name": "peer not on loopback", "remoteAddress": "192.168.1.20", "status": 403, "error": "loopback_only" },
+    { "name": "tailscale peer", "remoteAddress": "100.101.102.103", "status": 403, "error": "loopback_only" },
+    { "name": "DNS rebinding host header", "host": "evil.example.com", "status": 403, "error": "bad_host" },
+    { "name": "any Origin header (browser cross-site)", "origin": "https://evil.example.com", "status": 403, "error": "cors_not_allowed" }
+  ],
+  "limits": { "maxBodyBytes": 16384, "maxHeaderBytes": 8192 },
+  "token": { "pattern": "^[0-9a-f]{64}$", "hex_chars": 64 }
+}

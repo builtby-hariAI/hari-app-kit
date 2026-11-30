@@ -1,0 +1,22 @@
+{
+  "spec": 1,
+  "default_allowlist": ["theme", "accent", "showBuiltByHari", "locale", "launchPad"],
+  "forbidden_key_pattern": "token|secret|password|key|log|model|path|dir|auth",
+  "cases": [
+    { "name": "newer remote value replaces local",
+      "allowlist": ["theme", "accent"],
+      "local": { "theme": { "value": "dark", "updatedAt": 100 } },
+      "remote": { "theme": { "value": "light", "updatedAt": 200 }, "accent": { "value": "blue", "updatedAt": 50 } },
+      "patch": { "theme": { "value": "light", "updatedAt": 200 }, "accent": { "value": "blue", "updatedAt": 50 } } },
+    { "name": "older remote value ignored",
+      "allowlist": ["theme"],
+      "local": { "theme": { "value": "dark", "updatedAt": 300 } },
+      "remote": { "theme": { "value": "light", "updatedAt": 200 } },
+      "patch": {} },
+    { "name": "keys not on the allowlist, or that look secret, are refused even if allowlisted",
+      "allowlist": ["theme", "apiKey", "modelPath"],
+      "local": {},
+      "remote": { "apiKey": { "value": "x", "updatedAt": 1 }, "modelPath": { "value": "D:/m", "updatedAt": 1 }, "other": { "value": 1, "updatedAt": 1 } },
+      "patch": {} }
+  ]
+}
