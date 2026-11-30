@@ -142,3 +142,31 @@ test('receiver-side cancel(sessionId): aborts the upload, deletes the partial fi
     slow.destroy();
   } finally { t.done(); }
 });
+
+test('a request body that stalls is cut after bodyTimeoutMs (no slot held forever)', async () => {
+  const t = await setup({ bodyTimeoutMs: 300 });
+  try {
+    const res = await new Promise((resolve) => {
+      const s = tls.connect({ host: '127.0.0.1', port: t.st.port, rejectUnauthorized: false, cert: ID.cert, key: ID.key }, () => {
+        s.write(['POST /api/localsend/v2/prepare-upload HTTP/1.1', 'Host: x', 'Content-Length: 100', '', '{"inf'].join('\r\n'));
+      });
+      let buf = '';
+      const t0 = Date.now();
+      s.on('data', (d) => { buf += d; });
+      s.on('close', () => resolve({ ms: Date.now() - t0, line: buf.split('\r\n')[0] }));
+      s.on('error', () => {});
+      setTimeout(() => { s.destroy(); }, 4000);
+    });
+    assert.ok(res.ms < 3500, 'connection was cut by the receiver, not by the test (' + res.ms + 'ms)');
+  } finally { t.done(); }
+});
+
+test('a failed start() (discovery cannot start) leaves nothing listening', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-failstart-'));
+  const n = createNearby({ name: 'F', downloadsDir: dir, tailscale: false, bindAddresses: ['127.0.0.1'], port: 0, multicast: true, multicastAddress: 'not-an-address', multicastPort: 1 });
+  try {
+    let threw = false;
+    try { await n.start(); } catch { threw = true; }
+    if (threw) assert.equal(n.status().running, false, 'start() failed, so it must not report running');
+  } finally { n.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

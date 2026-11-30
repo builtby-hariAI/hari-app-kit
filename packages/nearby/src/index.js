@@ -111,8 +111,9 @@ function createNearby(options = {}) {
       : iface.listBindTargets({ publicNames, includeLoopback: o.includeLoopback });
     receiver = createReceiver({
       getInfo: ownInfo, identity, downloadsDir: dir, pin, isTrusted, markFile: o.markFile, allowInsecureHttp: o.allowInsecureHttp, maxFileSize: o.maxFileSize, maxTotalSize: o.maxTotalSize, maxFiles: o.maxFiles,
-      notifyCancel: o.notifyCancel, promptTimeoutMs: o.promptTimeoutMs, sessionIdleMs: o.sessionIdleMs, useHttp: o.useHttp,
-      onIncoming: o.onIncoming, onProgress: (p) => { if (o.onProgress) o.onProgress(p); ev.emit('progress', p); },
+      notifyCancel: o.notifyCancel, bodyTimeoutMs: o.bodyTimeoutMs, promptTimeoutMs: o.promptTimeoutMs, sessionIdleMs: o.sessionIdleMs, useHttp: o.useHttp,
+      onIncoming: (offer) => (started && typeof o.onIncoming === 'function' ? o.onIncoming(offer) : false), // never prompt unless fully running
+      onProgress: (p) => { if (o.onProgress) o.onProgress(p); ev.emit('progress', p); },
       onReceived: (r) => { if (o.onReceived) o.onReceived(r); ev.emit('received', r); },
       onPeerSeen: addPeer, onEvent: emitEvent,
     });
@@ -123,11 +124,13 @@ function createNearby(options = {}) {
       throw Object.assign(new Error(e.code === 'EADDRINUSE' ? 'port_in_use' : e.message), { cause: e });
     }
     started = true;
-    if (o.multicast) {
-      discovery = createDiscovery({ getInfo: ownInfo, identity, targets, multicastAddress: o.multicastAddress, multicastPort: o.multicastPort, onPeer: addPeer, onError: (e) => ev.emit('warning', e) });
-      await discovery.start();
-      discovery.announce();
-    }
+    try {
+      if (o.multicast) {
+        discovery = createDiscovery({ getInfo: ownInfo, identity, targets, multicastAddress: o.multicastAddress, multicastPort: o.multicastPort, onPeer: addPeer, onError: (e) => ev.emit('warning', e) });
+        await discovery.start();
+        discovery.announce();
+      }
+    } catch (e) { stop(); throw e; } // a failed start leaves nothing listening and nothing prompting
     if (o.tailscale) refreshTailscale().catch(() => {});
     if (o.taildropPollMs > 0) { pollTimer = setInterval(() => checkTaildrop().catch(() => {}), o.taildropPollMs); pollTimer.unref(); }
     return status();
