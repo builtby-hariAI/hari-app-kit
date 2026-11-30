@@ -10,7 +10,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nearby share demo</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 :root{
   color-scheme:light;
@@ -61,7 +60,7 @@ const ui = mountNearby(document.getElementById('root'), backend);
 backend.on('progress', ui.onProgress);
 document.getElementById('fake-incoming').addEventListener('click', async () => {
   const verdict = await ui.promptIncoming({
-    from: { alias: 'Alex's iPhone' },
+    from: { alias: 'Alex iPhone' },
     files: [{ id: '1', name: 'IMG_2041.heic', size: 3400000 }, { id: '2', name: 'notes.pdf', size: 182000 }],
     totalSize: 3582000,
   });
