@@ -110,7 +110,7 @@ function createNearby(options = {}) {
       ? o.bindAddresses.map((a) => ({ name: 'custom', address: a, kind: iface.classify(a) || 'private' }))
       : iface.listBindTargets({ publicNames, includeLoopback: o.includeLoopback });
     receiver = createReceiver({
-      getInfo: ownInfo, identity, downloadsDir: dir, pin, isTrusted, markFile: o.markFile, allowInsecureHttp: o.allowInsecureHttp, maxFileSize: o.maxFileSize, maxTotalSize: o.maxTotalSize, maxFiles: o.maxFiles,
+      getInfo: ownInfo, identity, downloadsDir: dir, pin: () => pin, rotatePin: () => { if (pin !== null) pin = newPin(); }, isTrusted, markFile: o.markFile, allowInsecureHttp: o.allowInsecureHttp, maxFileSize: o.maxFileSize, maxTotalSize: o.maxTotalSize, maxFiles: o.maxFiles,
       notifyCancel: o.notifyCancel, bodyTimeoutMs: o.bodyTimeoutMs, promptTimeoutMs: o.promptTimeoutMs, sessionIdleMs: o.sessionIdleMs, useHttp: o.useHttp,
       onIncoming: (offer) => (started && typeof o.onIncoming === 'function' ? o.onIncoming(offer) : false), // never prompt unless fully running
       onProgress: (p) => { if (o.onProgress) o.onProgress(p); ev.emit('progress', p); },
