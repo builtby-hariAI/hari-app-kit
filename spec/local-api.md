@@ -9,7 +9,7 @@ How apps on **one machine** talk to each other. PC Manager and HariAI each run o
 - Every request needs `Authorization: Bearer <token>`. The token is 32 random bytes as 64 lower-case hex characters, made at first start, stored next to the discovery file with owner-only permission (`chmod 600`, or `icacls` for the current user on Windows). Compare in constant time.
 - Refuse (`403`) when: the peer address is not loopback (`loopback_only`), the `Host` header is not `127.0.0.1`, `localhost` or `[::1]` (`bad_host`, stops DNS rebinding), or any `Origin` header is present (`cors_not_allowed`, CORS is off).
 - Missing or wrong token: `401 unauthorized` with `WWW-Authenticate: Bearer`.
-- Body at most 16 KiB, headers at most 8 KiB, 10 s timeouts. Only `GET`, plus `POST /v1/memory` when write is enabled. Everything else `405 method_not_allowed`.
+- Body at most 16 KiB, headers at most 8 KiB, 10 s timeouts. Only `GET`, plus `POST /v1/memory` when write is enabled. A write (`POST`) to a registered route while writes are **not** enabled is `403 read_only`. Any other method, or a method a route does not have, is `405 method_not_allowed`. An unknown path is `404 not_found`.
 - All responses are JSON with `Cache-Control: no-store`. Errors are `{ "error": "snake_case_code", "detail"?: "..." }`.
 - Write endpoints are **off** unless the owner enabled them in Settings.
 
@@ -23,14 +23,14 @@ Reconciled with the shared implementation, `packages/local-api-base` (`createLoc
 | Discovery folder, macOS | `~/Library/Application Support/HariApps/discovery/` |
 | Discovery folder, Linux | `$XDG_STATE_HOME/HariApps/discovery/` (default `~/.local/state`) |
 | Override | environment variable `HARI_APPS_DIR` (discovery is then `$HARI_APPS_DIR/discovery`); used by tests |
-| Discovery file | `<app>.json`, `<app>` lower case, letters, digits, `-` `_`, at most 64 characters, for example `pc-manager.json`, `hariai.json` |
+| Discovery file | `<app>.json`, `<app>` **lower case**, letters, digits, `-` `_`, at most 64 characters, for example `pc-manager.json`, `hariai.json`. The `app` field inside the file is the same lower-case name (a writer given `PC-Manager` writes `pc-manager`) |
 | Token file | `local-api.token` in the app's own data folder (64 hex characters + newline, owner-only permissions). The discovery file's `tokenPath` points to it |
 
 ```json
 { "app": "pc-manager", "appVersion": "0.2.0", "apiVersion": 1, "host": "127.0.0.1", "port": 53124, "tokenPath": "<app data folder>/local-api.token", "pid": 4242 }
 ```
 
-Written on start, deleted on clean shutdown. A reader checks that `pid` is alive before trusting a file (`findApp(name)` in the package does this). **Old names:** the earlier prototype wrote `local-api.json` and `local-api.token` without an `app` field, and an earlier draft of this spec said `api.json`. Readers may fall back to those names until the apps are updated; writers use only `<app>.json`.
+Written on start, deleted on clean shutdown **only if it is still this instance's file** (same `pid` and `port`: a newer instance of the same app may have replaced it). A reader checks that `pid` is alive before trusting a file (`findApp(name)` in the package does this). **Old names:** the earlier prototype wrote `local-api.json` and `local-api.token` without an `app` field, and an earlier draft of this spec said `api.json`. Readers may fall back to those names until the apps are updated; writers use only `<app>.json`.
 
 Each app works alone when the other is not installed: a missing discovery file means "not installed or not running", never an error shown to the user.
 
@@ -42,7 +42,7 @@ Versioned: `/v1` never changes shape; additions only. Breaking changes go to `/v
 
 | Method + path | Returns |
 |---|---|
-| `GET /v1` | `{api, apiVersion, appVersion, readOnly, endpoints[]}` |
+| `GET /v1` | `{api, apiVersion, appVersion, readOnly, endpoints[]}`: `api` is `<app>-local` (for example `pc-manager-local`), `readOnly` is `true` while writes are not enabled, `endpoints` lists the registered paths. **Exactly these five fields**, no others, and no `/v1/health` (the root itself is the liveness check). A client can use `api` to confirm which app answered |
 
 ### PC Manager (`pc-manager`)
 

@@ -17,6 +17,21 @@
       "allowlist": ["theme", "apiKey", "modelPath"],
       "local": {},
       "remote": { "apiKey": { "value": "x", "updatedAt": 1 }, "modelPath": { "value": "D:/m", "updatedAt": 1 }, "other": { "value": 1, "updatedAt": 1 } },
+      "patch": {} },
+    { "name": "tie on updatedAt: the larger canonical JSON (UTF-8 bytes) wins, remote larger",
+      "allowlist": ["theme"],
+      "local": { "theme": { "value": "dark", "updatedAt": 100 } },
+      "remote": { "theme": { "value": "light", "updatedAt": 100 } },
+      "patch": { "theme": { "value": "light", "updatedAt": 100 } } },
+    { "name": "tie on updatedAt: local larger, nothing to apply (both devices converge on 'light')",
+      "allowlist": ["theme"],
+      "local": { "theme": { "value": "light", "updatedAt": 100 } },
+      "remote": { "theme": { "value": "dark", "updatedAt": 100 } },
+      "patch": {} },
+    { "name": "tie on updatedAt with the same value: nothing to apply",
+      "allowlist": ["theme"],
+      "local": { "theme": { "value": "dark", "updatedAt": 100 } },
+      "remote": { "theme": { "value": "dark", "updatedAt": 100 } },
       "patch": {} }
   ]
 }

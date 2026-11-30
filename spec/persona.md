@@ -5,7 +5,7 @@ How an assistant's personality is stored and used. Fixture: `fixtures/persona.js
 
 ## Privacy rules
 
-- A real profile is **a private file** on the hub: `persona.md` in the app data folder. It is **never committed to any repo**, never synced, never uploaded, never put in a bug report. Only the made-up example in the fixture lives in the repo. The repo scan and `.gitignore` of every app must block `persona.md`.
+- A real profile is **a private file** on the hub: `personality.md` (older drafts: `persona.md`) in the app data folder. It is **never committed to any repo**, never uploaded, never put in a bug report. It is **not synced unless the owner opted in** (`"sync": true` in `personality.meta.json`, default false; see below). Only the made-up example in the fixture lives in the repo. The repo scan and `.gitignore` of every app must block `persona.md`.
 - It is built **only with the owner's approval**: every section has a status, and only `approved` sections ever reach a prompt.
 - Sources the owner may offer: a notes vault (for example Obsidian), exported messages, data already on the Mac, memory and chats from an AI assistant, and a short interview. Each source is read only after the owner picks it, and the raw material is not stored, only the section text the owner approved.
 - The assistant's name is a setting (`aiName`, default "HariAI"), not part of the profile.
@@ -20,7 +20,7 @@ Written by the HariAI persona builder as **`personality.md`** (older drafts of t
 | macOS | `~/Library/Application Support/HariAI/` |
 | Linux | `$XDG_DATA_HOME/HariAI/` (default `~/.local/share/HariAI/`) |
 
-Next to it, `personality.meta.json` = `{"sync": false, "updated": "..."}` and a `.gitignore` listing both. The profile is synced **only** when `sync` is true (the owner ticked "sync this profile"); sync code must check it. File mode 0600, atomic write (temp file, then rename).
+Next to it, `personality.meta.json` = `{"sync": false, "updated": "..."}` and a `.gitignore` listing both. **Sync rule (the one rule, same wording in sync-protocol.md and device-roles.md):** the profile is synced **only** when `sync` is the JSON value `true` on the sending device (the owner ticked "sync this profile"); absent, `false` or anything else means it never leaves the device. Sync code must check it before reading the file. A receiver stores a synced profile only if its own `sync` flag is true too. It travels as the optional `persona` string in `offer`/`reply` ([sync-protocol.md](sync-protocol.md#7-what-is-synced)). The `People` section follows the cloud rule below on every device. File mode 0600, atomic write (temp file, then rename).
 
 ## Builder output (what HariAI writes)
 
@@ -43,7 +43,7 @@ Built from: notes vault, exported chat, interview
 
 ## File format
 
-Markdown. One `# Persona` title, then `##` sections. Directly under each section heading, one **attribute line**:
+Markdown. One `#` title (`# Persona` in a hand-made file, `# Personality profile (private)` in the builder's; readers accept any single `#` line), then `##` sections. Directly under each section heading, one **attribute line**:
 
 ```
 > status: approved | source: interview | updated: 2026-11-30
@@ -81,7 +81,7 @@ Defaults are tiny built-in text, not a persona file. A persona file, when presen
 ## How it reaches a prompt
 
 1. Parse the file. Take sections with `status: approved`, in file order.
-2. Drop `People` when the active brain is cloud (unless the owner allowed it).
+2. Drop `People` when the active brain is cloud (unless the owner turned on "share people with Claude"). A local brain gets it. Fixture: `persona.json` `cloud_rule`.
 3. Join as `## <name>` blocks into the system prompt after the app's own rules. The app's safety rules (Game Mode, no shell, trash-not-delete) always come last and cannot be overridden by the persona.
 4. On a satellite, the persona is added by the hub (`use_persona: true` in a home brain request). The text never leaves the hub.
 

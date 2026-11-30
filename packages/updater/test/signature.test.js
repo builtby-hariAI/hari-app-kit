@@ -15,7 +15,7 @@ const kp = crypto.generateKeyPairSync('ed25519');
 const privPem = kp.privateKey.export({ type: 'pkcs8', format: 'pem' });
 const rawPub = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
 const SHA = 'AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf01234567==';
-const yml = (v, sha = SHA) => `version: ${v}\nfiles:\n  - url: App-Setup-${v}.exe\n    sha512: ${sha}\n    size: 123\npath: App-Setup-${v}.exe\nsha512: ${sha}\nreleaseDate: '2026-11-30T00:00:00.000Z'\n`;
+const yml = (v, sha = SHA) => `version: ${v}\nfiles:\n  - url: App-Setup-${v}.exe\n    sha512: ${sha}\n    size: 123\npath: App-Setup-${v}.exe\nsha512: ${sha}\nreleaseDate: '2026-11-30T00:00:00.000Z'\nhariExpires: '2099-01-01T00:00:00.000Z'\n`;
 
 function mockAu() {
   const au = new EventEmitter();
@@ -77,6 +77,37 @@ test('no downgrade and no replay: an old or same signed version is refused', asy
   }
 });
 
+test('expiry is mandatory: no expiry or a past expiry is refused, a future one passes', async () => {
+  const noExp = yml('1.1.0').replace(/hariExpires:.*\n/, '');
+  let t = make({ manifest: noExp, sig: signManifest(noExp, privPem) }); await announce(t.au, '1.1.0');
+  assert.equal(t.au.downloads, 0); assert.equal(t.events[0][0], 'error'); assert.match(t.events[0][2], /expiry/);
+  const past = yml('1.1.0').replace('2099-01-01', '2020-01-01');
+  t = make({ manifest: past, sig: signManifest(past, privPem) }); await announce(t.au, '1.1.0');
+  assert.equal(t.au.downloads, 0); assert.match(t.events[0][2], /expired/);
+  const junk = yml('1.1.0').replace('2099-01-01T00:00:00.000Z', 'soon');
+  t = make({ manifest: junk, sig: signManifest(junk, privPem) }); await announce(t.au, '1.1.0');
+  assert.equal(t.au.downloads, 0);
+});
+
+test('key rotation: a next key announced in a validly signed manifest is trusted afterwards (and persisted)', async () => {
+  const kp2 = crypto.generateKeyPairSync('ed25519');
+  const priv2 = kp2.privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const raw2 = kp2.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-rot-'));
+  const keysFile = path.join(dir, 'keys.json');
+  try {
+    const mk = (manifest, sig) => { const au = mockAu(); const u = createUpdater({ autoUpdater: au, publicKey: rawPub, owner: 'o', repo: 'r', currentVersion: '1.0.0', keysFile, fetchManifest: async (url) => (url.endsWith('.sig') ? sig : manifest) }); const ev = []; u.on('key-rotation', (e) => ev.push(e.publicKey)); u.on('error', () => {}); return { au, ev }; };
+    // signed by the NEW key only: refused before the rotation is announced
+    const m2 = yml('1.2.0'); let t = mk(m2, signManifest(m2, priv2)); await announce(t.au, '1.2.0'); assert.equal(t.au.downloads, 0);
+    // old key announces the new one
+    const m1 = yml('1.1.0') + `hariNextKey: '${raw2}'\n`; t = mk(m1, signManifest(m1, privPem)); await announce(t.au, '1.1.0');
+    assert.equal(t.au.downloads, 1); assert.deepEqual(t.ev, [raw2]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(keysFile, 'utf8')).keys, [raw2]);
+    // after a restart the new key alone is enough
+    t = mk(m2, signManifest(m2, priv2)); await announce(t.au, '1.2.0'); assert.equal(t.au.downloads, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('announced checksum or version that the signed manifest does not contain is refused', async () => {
   const m = yml('1.1.0'); const sig = signManifest(m, privPem);
   let t = make({ manifest: m, sig }); await announce(t.au, '1.1.0', 'ZZZZ' + SHA.slice(4));
@@ -98,7 +129,7 @@ test('version compare and manifest parse', () => {
   assert.equal(compareVersions('1.0.0-beta.2', '1.0.0'), -1);
   assert.equal(compareVersions('1.0.0-beta.10', '1.0.0-beta.2'), 1);
   assert.equal(compareVersions('2.0.0', '2.0.0'), 0);
-  assert.deepEqual(parseManifest(yml('1.1.0')), { version: '1.1.0', sha512: [SHA, SHA] });
+  assert.deepEqual(parseManifest(yml('1.1.0')), { version: '1.1.0', sha512: [SHA, SHA], expires: '2099-01-01T00:00:00.000Z', nextKey: null });
 });
 
 test('release scripts: key pair never goes into a git work tree; sign-update writes .sig that verifies', () => {
