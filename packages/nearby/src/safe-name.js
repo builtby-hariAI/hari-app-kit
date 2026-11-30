@@ -25,6 +25,7 @@ function isReservedName(name) {
 function sanitizeFileName(input, fallback = 'file') {
   let n = String(input == null ? '' : input).normalize('NFC');
   n = n.split(/[\\/]/).filter((p) => p && p !== '.' && p !== '..').pop() || ''; // basename only
+  n = n.replace(/[​-‏‪-‮⁠-⁤⁦-⁩﻿]/g, ''); // zero-width and bidi controls: "invoice<RLO>gpj.exe" must not display as a .jpg
   n = n.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_');
   n = n.replace(/^[\s.]+/, '').replace(/[\s.]+$/, '');
   if (!n) return fallback;
