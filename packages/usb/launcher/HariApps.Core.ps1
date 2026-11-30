@@ -222,11 +222,13 @@ function Get-OnlineLatest {
 }
 
 # ---------- run an installer ----------
-# Default runner: NSIS silent (/S). Per-user, upgrades in place and keeps settings. No admin needed.
+# Default runner: NSIS silent (/S /currentuser). Per-user, upgrades in place and keeps settings. No admin needed.
+# /currentuser is required: electron-builder's assisted (oneClick:false) installer crashes in System.dll
+# (0xC0000005) when run with /S alone while it probes for an all-users install.
 function Invoke-HariInstaller {
     param([Parameter(Mandatory)][string]$Path, [scriptblock]$Runner, [scriptblock]$Pump = { })
     if ($Runner) { return (& $Runner $Path) }
-    $p = Start-Process -FilePath $Path -ArgumentList '/S' -PassThru
+    $p = Start-Process -FilePath $Path -ArgumentList '/S', '/currentuser' -PassThru
     while (-not $p.HasExited) { & $Pump; Start-Sleep -Milliseconds 200 }
     return $p.ExitCode
 }
@@ -355,7 +357,7 @@ function Invoke-InstallPlanCore {
             }
         }
         if ($DryRun) {
-            $res.Result = 'dry-run'; $res.Detail = "would run: $path /S  ($($a.Message), source $($a.Source))"
+            $res.Result = 'dry-run'; $res.Detail = "would run: $path /S /currentuser  ($($a.Message), source $($a.Source))"
             Write-HariLog "$($a.Name): DRY RUN, $($res.Detail)"; & $Say "$($a.Name): dry run, nothing installed"
             $results += [pscustomobject]$res; continue
         }

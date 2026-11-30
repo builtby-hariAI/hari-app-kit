@@ -50,7 +50,7 @@ Check 'ver: garbage is null' ($null -eq (Compare-HariVersion 'abc' '1.0.0'))
 $s = New-FakeStick 'fresh' '0.2.0' '0.1.0'
 $r = Run $s @() @('pc-manager')
 Check 'fresh: status Install' ($r.Pcm.Status -eq 'Install')
-Check 'fresh: stub installer ran with /S' ((Ran $s 'pc-manager') -and ((Get-Content (Join-Path $s 'markers\pc-manager.txt') -Raw) -match '/S'))
+Check 'fresh: stub installer ran with /S /currentuser' ((Ran $s 'pc-manager') -and ((Get-Content (Join-Path $s 'markers\pc-manager.txt') -Raw) -match '/S /currentuser'))
 Check 'fresh: result installed' (($r.Results | Where-Object Id -eq 'pc-manager').Result -eq 'installed')
 Check 'fresh: HariAI not selected, not run' (-not (Ran $s 'hariai'))
 
