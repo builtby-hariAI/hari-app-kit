@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLocalApi, findApp, call, ensureToken } = require('../..');
 const H = require('../../../nearby/test/fuzz/fuzz-helper');
-const bug = H.bugTest(test);
+
 
 const tmp = (n = 'lapi') => fs.mkdtempSync(path.join(os.tmpdir(), `fz-${n}-`));
 const rm = (d) => fs.rmSync(d, { recursive: true, force: true });
@@ -31,7 +31,7 @@ const clean = (v) => String(v).replace(/[\r\n]/g, ''); // header values must not
 
 async function setup(extra = {}) {
   const dir = tmp(); const hits = [];
-  const api = createLocalApi({ appName: 'fuzzy', appVersion: '1.0.0', dataDir: path.join(dir, 'data'), discoveryFolder: path.join(dir, 'disc'), maxBody: 256, ...extra });
+  const api = createLocalApi({ appName: 'fuzzy', appVersion: '1.0.0', dataDir: path.join(dir, 'data'), discoveryFolder: path.join(dir, 'disc'), maxBody: 256, writeEnabled: true, ...extra });
   api.get('ping', ({ query }) => { hits.push('ping'); return { pong: true, q: [...query.keys()].length }; });
   api.post('echo', ({ body }) => { hits.push('echo'); return { got: body }; });
   const port = await api.start();
@@ -159,7 +159,7 @@ test('fuzz createLocalApi options: bad names and data dirs are refused with an E
 });
 
 // ---------- known bugs ----------
-bug('BUG local-api-base/index.js:34 readBody does not look at Content-Length: a huge declared length with a tiny body keeps the request open until the 10 s timeout instead of an immediate 413', async () => {
+test('local-api-base/index.js:34 readBody does not look at Content-Length: a huge declared length with a tiny body keeps the request open until the 10 s timeout instead of an immediate 413', async () => {
   const x = await setup();
   try {
     const t0 = Date.now();
@@ -168,13 +168,13 @@ bug('BUG local-api-base/index.js:34 readBody does not look at Content-Length: a 
     assert.ok(Date.now() - t0 < 500);
   } finally { await x.done(); }
 });
-bug('BUG local-api-base/index.js:19 appName 5 or ["ok"] passes NAME_RE through string coercion, then appName.toLowerCase() throws a TypeError', () => {
+test('local-api-base/index.js:19 appName 5 or ["ok"] passes NAME_RE through string coercion, then appName.toLowerCase() throws a TypeError', () => {
   for (const appName of [5, ['ok']]) {
     const r = H.typedOutcome(() => createLocalApi({ appName, dataDir: path.join(os.tmpdir(), 'fz-x-never-created') }));
     assert.equal(r.ok, false, 'must refuse a non-string appName with a typed Error');
   }
 });
-bug('BUG local-api-base/client.js:25 call() with a discovery file whose port is not a valid port rejects with a raw RangeError (ERR_SOCKET_BAD_PORT) instead of ENOAPP', async () => {
+test('local-api-base/client.js:25 call() with a discovery file whose port is not a valid port rejects with a raw RangeError (ERR_SOCKET_BAD_PORT) instead of ENOAPP', async () => {
   const dir = tmp('b2'); const disc = path.join(dir, 'disc'); fs.mkdirSync(disc);
   try {
     const { tokenPath } = ensureToken(path.join(dir, 'data'));
@@ -183,7 +183,7 @@ bug('BUG local-api-base/client.js:25 call() with a discovery file whose port is 
     assert.equal(e && e.code, 'ENOAPP');
   } finally { rm(dir); }
 });
-bug('BUG local-api-base/client.js:10 findApp reads d.tokenPath without checking its type: "tokenPath": 0 is file descriptor 0, so readFileSync blocks the caller on stdin forever', async () => {
+test('local-api-base/client.js:10 findApp reads d.tokenPath without checking its type: "tokenPath": 0 is file descriptor 0, so readFileSync blocks the caller on stdin forever', async () => {
   const { spawn } = require('node:child_process');
   const dir = tmp('b3'); const disc = path.join(dir, 'disc'); fs.mkdirSync(disc);
   try {
