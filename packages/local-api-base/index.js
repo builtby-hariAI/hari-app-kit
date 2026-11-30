@@ -16,7 +16,7 @@ const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 // writeEnabled: boolean or () => boolean. While false the API is read-only: a POST/PUT/PATCH to a registered
 // route answers 403 read_only (spec local-api.md). GET /v1 reports it as readOnly.
 function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolder, port = 0, maxBody = 16 * 1024, writeEnabled = false } = {}) {
-  if (!NAME_RE.test(appName || '')) throw new Error('appName required (letters, digits, - _)');
+  if (typeof appName !== 'string' || !NAME_RE.test(appName)) throw new Error('appName required (letters, digits, - _)');
   const app = appName.toLowerCase(); // the spec's discovery "app" is lower case
   const canWrite = () => (typeof writeEnabled === 'function' ? !!writeEnabled() : !!writeEnabled);
   if (!dataDir) throw new Error('dataDir is required');
@@ -72,6 +72,12 @@ function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolde
     let body;
     if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
       if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return err(res, 415, 'json_required');
+      // A declared length is checked before reading: a malformed one is 400, one over the limit is 413 at once.
+      const declared = req.headers['content-length'];
+      if (declared !== undefined) {
+        if (!/^[0-9]{1,15}$/.test(declared)) { res.setHeader('Connection', 'close'); return err(res, 400, 'bad_content_length'); }
+        if (Number(declared) > maxBody) { res.setHeader('Connection', 'close'); return err(res, 413, 'body_too_large'); }
+      }
       try { body = JSON.parse((await readBody(req)) || 'null'); } catch (e) {
         return e.code === 413 ? err(res, 413, 'body_too_large') : err(res, 400, 'bad_json');
       }
