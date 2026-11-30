@@ -1,10 +1,16 @@
 {
-  "name": "@hari/e2e",
+  "name": "@builtbyhari/e2e",
+  "author": "Built by Hari",
   "version": "0.1.0",
   "private": true,
   "description": "Local click-through harness for the Electron apps (Playwright Electron, no browser downloads). Built by Hari - MIT License",
   "license": "MIT",
   "type": "commonjs",
-  "scripts": { "pcm": "node run.js scenarios/pcm.js", "hariai": "node run.js scenarios/hariai.js" },
-  "dependencies": { "playwright-core": "1.49.1" }
+  "scripts": {
+    "pcm": "node run.js scenarios/pcm.js",
+    "hariai": "node run.js scenarios/hariai.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
 }

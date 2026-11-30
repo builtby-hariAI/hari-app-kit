@@ -147,13 +147,14 @@ $close.FlatStyle = 'Flat'; $close.FlatAppearance.BorderColor = C $T.bd; $close.B
 $form.Controls.Add($btn); $form.Controls.Add($close); $form.AcceptButton = $btn; $form.CancelButton = $close
 $close.Add_Click({ $form.Close() })
 
+$script:Installing = $false
 function Update-Button {
     $any = $false
     foreach ($a in $state.Actions) {
         $on = ($a.Id -eq 'pc-manager') -or ($cards[$a.Id].Check -and $cards[$a.Id].Check.Checked)
         if ($on -and $a.Status -in 'Install', 'Update') { $any = $true }
     }
-    $btn.Enabled = $any
+    $btn.Enabled = ($any -and -not $script:Installing)   # never re-enabled while an install is running
     $pc = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' })[0]
     $btn.Text = $(if ($pc -and $pc.Status -eq 'Update') { 'Update' } else { 'Install' })
     if (-not $any) { $msgL.Text = 'Everything selected is already up to date.'; $msgL.ForeColor = C $T.up } else { $msgL.Text = ''; }
@@ -162,6 +163,8 @@ foreach ($k in $cards.Keys) { if ($cards[$k].Check) { $cards[$k].Check.Add_Check
 Update-Button
 
 $btn.Add_Click({
+    if ($script:Installing) { return }   # a second click (or Enter) while running does nothing
+    $script:Installing = $true
     $btn.Enabled = $false; $close.Enabled = $false
     $msgL.ForeColor = C $T.tx
     $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($cards[$_.Id].Check -and $cards[$_.Id].Check.Checked) } | ForEach-Object { $_.Id })
@@ -179,11 +182,13 @@ $btn.Add_Click({
         $msgL.Text = $(if ($done.Count) { 'Done. ' + (($done | ForEach-Object { $_.Name }) -join ' and ') + ' installed. You can close this window.' } else { $(if ($DryRun) { 'Dry run finished. Nothing was installed.' } else { 'Nothing needed installing.' }) })
     }
     $script:state = Get-HariAppsState -StickRoot $StickRoot -Entries $entries -Online:$false
+    $script:Installing = $false
     Update-Cards; $close.Enabled = $true; $close.Text = 'Close'
 })
 
 # optional online check, after the window is up; never blocks the offline flow
 $form.Add_Shown({
+    if ($script:Installing) { return }
     if ($Offline) { $netL.Text = 'Offline mode: using what is on this stick.'; return }
     $netL.Text = 'Checking online for newer versions...'; [System.Windows.Forms.Application]::DoEvents()
     $on = Get-HariAppsState -StickRoot $StickRoot -Entries $entries -Online

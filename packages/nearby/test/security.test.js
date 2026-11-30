@@ -136,3 +136,18 @@ test('motw on this machine (Windows only): the saved file really has ZoneId=3', 
     if (ok) assert.match(fs.readFileSync(`${f}:Zone.Identifier`, 'utf8'), /ZoneId=3/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('sender never follows protocol:"http": an announced http peer is parsed as https and a forced http peer is refused', async () => {
+  // An announce claiming http is normalised to https, so a later send goes over TLS.
+  const parsed = P.parseInfo({ alias: 'Evil', fingerprint: 'f', port: 53317, protocol: 'http' });
+  assert.equal(parsed.protocol, 'https');
+  // Even a hand-built peer record with protocol http is refused before any socket is opened.
+  const net = require('node:net');
+  let connections = 0;
+  const srv = net.createServer((s) => { connections++; s.destroy(); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    await assert.rejects(request({ address: '127.0.0.1', port: srv.address().port, protocol: 'http' }, 'GET', `${P.API}/info`), /plain_http_refused/);
+    assert.equal(connections, 0, 'no connection may be attempted');
+  } finally { srv.close(); }
+});
