@@ -13,11 +13,10 @@ const sig = require('../../src/signature');
 const { createUpdater } = require('../../src');
 const { createFileLogger } = require('../../src/logger');
 const H = require('../../../nearby/test/fuzz/fuzz-helper');
-const bug = H.bugTest(test);
 
 const b64 = (n) => crypto.randomBytes(n).toString('base64');
 const SHA_A = b64(64); const SHA_B = b64(64);
-const manifestFor = (v, shas = [SHA_A]) => `version: ${v}\nfiles:\n${shas.map((s) => `  - url: App-Setup-${v}.exe\n    sha512: ${s}\n    size: 123\n`).join('')}path: App-Setup-${v}.exe\nsha512: ${shas[0]}\nreleaseDate: '2026-01-01T00:00:00.000Z'\n`;
+const manifestFor = (v, shas = [SHA_A], channel = 'stable') => `version: ${v}\nhariExpires: '2999-01-01T00:00:00.000Z'\nhariAppId: o/r\nhariChannel: ${channel}\nfiles:\n${shas.map((s) => `  - url: App-Setup-${v}.exe\n    sha512: ${s}\n    size: 123\n`).join('')}path: App-Setup-${v}.exe\nsha512: ${shas[0]}\nreleaseDate: '2026-01-01T00:00:00.000Z'\n`;
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const PUB_PEM = publicKey.export({ type: 'spki', format: 'pem' });
 const PRIV_PEM = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -79,14 +78,15 @@ test('fuzz verifyAnnouncedUpdate (oracle): ok only when signed, same version, st
     const cur = rng.bool(0.5) ? semver(rng) : V;
     const shas = [SHA_A, SHA_B];
     const flags = { tamper: rng.bool(0.15), badSig: rng.bool(0.1), otherKey: rng.bool(0.05), verMismatch: rng.bool(0.1), badSha: rng.bool(0.15), noSha: rng.bool(0.05), badCur: rng.bool(0.05) };
-    const manifest = manifestFor(V, shas);
+    const beta = rng.bool();
+    const manifest = manifestFor(V, shas, beta ? 'beta' : 'stable');
     const signature = flags.badSig ? b64(64) : sig.signManifest(manifest, flags.otherKey ? crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) : PRIV_PEM);
     const served = flags.tamper ? manifest.replace(SHA_A, b64(64)) : manifest;
     const info = { version: flags.verMismatch ? semver(rng) : V, files: flags.noSha ? [] : [{ sha512: flags.badSha ? b64(64) : rng.pick(shas), url: 'x.exe' }] };
     const currentVersion = flags.badCur ? rng.pick(H.NASTY_STRINGS.filter((x) => x !== '')) : cur; // '' / missing is a separate known bug
     const urls = [];
     const fetch = async (u) => { urls.push(u); return u.endsWith('.sig') ? signature : served; };
-    const r = await H.typedOutcomeAsync(() => sig.verifyAnnouncedUpdate({ info, publicKey: PUB_PEM, currentVersion, owner: 'o', repo: 'r', beta: rng.bool(), fetch, platform: rng.pick(['win32', 'darwin', 'linux']) }), () => H.brief(info));
+    const r = await H.typedOutcomeAsync(() => sig.verifyAnnouncedUpdate({ info, publicKey: PUB_PEM, currentVersion, owner: 'o', repo: 'r', beta, fetch, platform: rng.pick(['win32', 'darwin', 'linux']) }), () => H.brief(info));
     assert.ok(r.ok, 'verifyAnnouncedUpdate must resolve, not throw');
     const res = r.value;
     assert.ok(typeof res.ok === 'boolean' && (res.ok || (typeof res.reason === 'string' && res.reason.length)), 'untyped result ' + H.brief(res));
@@ -125,7 +125,7 @@ test('fuzz updater settings file + options: damaged files and bad keys never cra
       const text = rng.pick(['{"beta":true}', '{"beta":false}', '', 'null', '[]', '{', '{"beta":"yes"}', H.mutateText(rng, '{"beta":true}'), JSON.stringify(H.mutateJson(rng, { beta: true }))]);
       fs.writeFileSync(file, text);
       const u = H.typedOutcome(() => createUpdater({ publicKey: PUB_PEM, owner: 'o', repo: 'r', settingsFile: file, autoUpdater: au(), currentVersion: '1.0.0' }), () => H.brief(text)).value;
-      assert.ok(['latest', 'beta'].includes(u.getChannel()));
+      assert.ok(['stable', 'beta'].includes(u.getChannel()));
       const key = rng.pick([undefined, null, '', 'x', '   ', 5, {}, PUB_RAW.slice(0, 40), H.mutateText(rng, PUB_PEM), H.mutateText(rng, PUB_RAW)]);
       const r = H.typedOutcome(() => createUpdater({ publicKey: key, owner: 'o', repo: 'r', autoUpdater: au() }), () => H.brief(key));
       if (!r.ok) assert.ok(r.err instanceof Error);
@@ -150,20 +150,20 @@ test('fuzz file logger: odd arguments never throw; the log stays bounded across 
 });
 
 // ---------- known bugs ----------
-bug('BUG updater/signature.js:39 parseManifest regex is cubic on blank lines (^\\s*-?\\s*sha512 spans newlines): 1500 empty lines take seconds, a 256 KB manifest never returns', () => {
+test('updater/signature.js:39 parseManifest regex is cubic on blank lines (^\\s*-?\\s*sha512 spans newlines): 1500 empty lines take seconds, a 256 KB manifest never returns', () => {
   const t0 = Date.now();
   sig.parseManifest('version: 1.0.0\n' + '\n'.repeat(1500));
   assert.ok(Date.now() - t0 < 100, 'took ' + (Date.now() - t0) + ' ms');
 });
-bug('BUG updater/signature.js:90 verifyAnnouncedUpdate puts info.version (from the unsigned latest.yml) into the manifest URL unescaped: "../" segments redirect the fetch to another repo path', async () => {
+test('updater/signature.js:90 verifyAnnouncedUpdate puts info.version (from the unsigned latest.yml) into the manifest URL unescaped: "../" segments redirect the fetch to another repo path', async () => {
   const urls = [];
   await sig.verifyAnnouncedUpdate({ info: { version: '1.0.0/../../../../other/repo/releases/download/v9', files: [{ sha512: SHA_A }] }, publicKey: PUB_PEM, currentVersion: '0.1.0', owner: 'o', repo: 'r', fetch: async (u) => { urls.push(u); return ''; } });
   assert.ok(urls.every((u) => !/\.\.|[?#\\]/.test(u)), 'fetched ' + urls[0]);
 });
-bug('BUG updater/signature.js:45 compareVersions parses numeric parts with + (float): versions above 2^53 compare equal, so a "newer" 9007199254740993.0.0 is treated as a replay (and 1.0.0-<huge> pre-release ids tie)', () => {
+test('updater/signature.js:45 compareVersions parses numeric parts with + (float): versions above 2^53 compare equal, so a "newer" 9007199254740993.0.0 is treated as a replay (and 1.0.0-<huge> pre-release ids tie)', () => {
   assert.equal(sig.compareVersions('9007199254740993.0.0', '9007199254740992.0.0'), 1);
 });
-bug('BUG updater/logger.js:24 file logger has no per-line cap: one 5 MB message makes the log 5 MB (rotation only checks size BEFORE the append)', () => {
+test('updater/logger.js:24 file logger has no per-line cap: one 5 MB message makes the log 5 MB (rotation only checks size BEFORE the append)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fz-log2-'));
   try {
     const f = path.join(dir, 'u.log'); const log = createFileLogger(f, { maxBytes: 4096 });
@@ -171,7 +171,7 @@ bug('BUG updater/logger.js:24 file logger has no per-line cap: one 5 MB message 
     assert.ok(fs.statSync(f).size < 64 * 1024, 'log is ' + fs.statSync(f).size + ' bytes');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
-bug('BUG updater/signature.js:95 verifyAnnouncedUpdate skips the downgrade/replay check when currentVersion is empty or missing (fail-open): a signed old release is accepted', async () => {
+test('updater/signature.js:95 verifyAnnouncedUpdate skips the downgrade/replay check when currentVersion is empty or missing (fail-open): a signed old release is accepted', async () => {
   const manifest = manifestFor('1.0.0'); const signature = sig.signManifest(manifest, PRIV_PEM);
   const fetch = async (u) => (u.endsWith('.sig') ? signature : manifest);
   for (const currentVersion of ['', undefined, null]) {
