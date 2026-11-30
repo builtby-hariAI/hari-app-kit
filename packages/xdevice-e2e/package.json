@@ -1,0 +1,11 @@
+{
+  "name": "@hari/xdevice-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Cross-device backend end-to-end suite: PC (connected device) <-> Mac (hub), simulated on loopback in separate Node processes",
+  "scripts": {
+    "xdevice": "node run.js",
+    "test": "node --test test/*.test.js"
+  }
+}
