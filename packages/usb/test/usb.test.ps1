@@ -109,19 +109,98 @@ Check 'online: older release ignored' ($r.Pcm.OfferVersion -eq '0.2.0' -and $r.P
 $r = Run $s @((Entry 'PC Manager' '0.2.0')) @() -Online:$false
 Check 'offline: no fetch attempted, stick used' ($r.Pcm.Source -eq 'stick' -and $r.Pcm.OnlineVersion -eq '')
 
-# --- 8 online download is verified against the release sha512 ---
-$latest = [pscustomobject]@{ Version = '0.4.0'; Name = 'PC-Manager-Setup-0.4.0.exe'; Url = 'https://github.com/x/y/a.exe'; YmlUrl = 'https://github.com/x/y/latest.yml' }
+# --- 8 online download: same Ed25519 check as stick builds, bound to app + channel, repo hardcoded ---
+$realKey = $script:HariUpdatePublicKey
+$node = Get-Command node -ErrorAction SilentlyContinue
+$signerJs = Join-Path $tmp 'signer.js'
+@'
+const c = require('node:crypto'); const fs = require('node:fs');
+const [keyFile, ymlFile, sigFile] = process.argv.slice(2);
+let priv;
+if (fs.existsSync(keyFile)) priv = c.createPrivateKey(fs.readFileSync(keyFile, 'utf8'));
+else { const kp = c.generateKeyPairSync('ed25519'); priv = kp.privateKey; fs.writeFileSync(keyFile, priv.export({ type: 'pkcs8', format: 'pem' })); }
+const pub = c.createPublicKey(priv).export({ format: 'der', type: 'spki' }).subarray(12).toString('base64');
+fs.writeFileSync(sigFile, c.sign(null, fs.readFileSync(ymlFile), priv).toString('base64'));
+console.log(pub);
+'@ | Set-Content -LiteralPath $signerJs
+$onKey = Join-Path $tmp 'online-key.pem'
 $payload = [Text.Encoding]::UTF8.GetBytes('fake installer bytes')
 $b64 = [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash($payload))
-$dlGood = { param($u, $f) if ($u -like '*.yml') { Set-Content -LiteralPath $f -Value "version: 0.4.0`nsha512: $b64" } else { [IO.File]::WriteAllBytes($f, $payload) } }
-$dlBad = { param($u, $f) if ($u -like '*.yml') { Set-Content -LiteralPath $f -Value "version: 0.4.0`nsha512: $b64" } else { [IO.File]::WriteAllBytes($f, [Text.Encoding]::UTF8.GetBytes('tampered')) } }
-$ok = Get-OnlineInstaller -Latest $latest -TempDir (Join-Path $tmp 'dl-good') -Downloader $dlGood
-Check 'online download: matching sha512 accepted' (Test-Path -LiteralPath $ok)
-$threw = $false; try { [void](Get-OnlineInstaller -Latest $latest -TempDir (Join-Path $tmp 'dl-bad') -Downloader $dlBad) } catch { $threw = $true }
-Check 'online download: wrong sha512 refused and deleted' ($threw -and -not (Test-Path -LiteralPath (Join-Path $tmp 'dl-bad\PC-Manager-Setup-0.4.0.exe')))
-$evil = [pscustomobject]@{ Version = '9'; Name = 'x.exe'; Url = 'https://evil.example/x.exe'; YmlUrl = 'https://evil.example/latest.yml' }
-$threw = $false; try { [void](Get-OnlineInstaller -Latest $evil -TempDir (Join-Path $tmp 'dl-evil') -Downloader $dlGood) } catch { $threw = $true }
-Check 'online download: non-github host refused' $threw
+$REPO = 'builtby-hariAI/PC-Manager'
+function New-OnlineFixture([string]$Name, [string]$Ver = '0.4.0', [string]$App = $REPO, [string]$Chan = 'stable', [string]$Expires = '2099-01-01T00:00:00.000Z', [string]$YmlName = 'latest.yml', [byte[]]$Exe = $payload, [switch]$NoSig) {
+    $d = Join-Path $tmp ('fx-' + $Name); New-Item -ItemType Directory -Path $d -Force | Out-Null
+    $y = Join-Path $d $YmlName
+    Set-Content -LiteralPath $y -Value "version: $Ver`nfiles:`n  - url: PC-Manager-Setup-$Ver.exe`n    sha512: $b64`nhariAppId: '$App'`nhariChannel: '$Chan'`nhariExpires: '$Expires'`n" -NoNewline
+    $sg = $y + '.sig'; $pub = (& node $signerJs $onKey $y $sg).Trim()
+    $serve = @{ 'https://github.com/x/y/latest.yml' = [IO.File]::ReadAllBytes($y); 'https://github.com/x/y/latest.yml.sig' = [IO.File]::ReadAllBytes($sg); 'https://github.com/x/y/a.exe' = $Exe }
+    $dl = { param($u, $f) [IO.File]::WriteAllBytes($f, $serve[$u]) }.GetNewClosure()
+    $latest = [pscustomobject]@{ Version = $Ver; Name = "PC-Manager-Setup-$Ver.exe"; Url = 'https://github.com/x/y/a.exe'; YmlUrl = 'https://github.com/x/y/latest.yml'; YmlName = $YmlName; SigUrl = $(if ($NoSig) { '' } else { 'https://github.com/x/y/latest.yml.sig' }) }
+    [pscustomobject]@{ Latest = $latest; Dl = $dl; Pub = $pub; Dir = (Join-Path $d 'dl') }
+}
+function Try-Online($fx, [string]$Repo = $REPO, [string]$Key = $null) {
+    if (-not $Key) { $Key = $fx.Pub }
+    try { [void](Get-OnlineInstaller -Latest $fx.Latest -Repo $Repo -TempDir $fx.Dir -Downloader $fx.Dl -PublicKey $Key); return 'ok' } catch { return $_.Exception.Message }
+}
+if ($node) {
+    $fx = New-OnlineFixture 'good'
+    Check 'online: validly signed, bound, fresh release accepted' ((Try-Online $fx) -eq 'ok')
+    Check 'online: installer file is kept for the run' (Test-Path -LiteralPath (Join-Path $fx.Dir 'PC-Manager-Setup-0.4.0.exe'))
+    $fx = New-OnlineFixture 'tamper' -Exe ([Text.Encoding]::UTF8.GetBytes('tampered'))
+    $r = Try-Online $fx
+    Check 'online: tampered installer refused and deleted' ($r -match 'signed manifest' -and -not (Test-Path -LiteralPath (Join-Path $fx.Dir 'PC-Manager-Setup-0.4.0.exe'))) $r
+    $fx = New-OnlineFixture 'nosig' -NoSig
+    Check 'online: release without a .sig refused' ((Try-Online $fx) -match 'no signature')
+    $fx = New-OnlineFixture 'wrongkey'
+    Check 'online: signature by another key refused (real Hari key)' ((Try-Online $fx -Key $realKey) -match 'does not verify')
+    $fx = New-OnlineFixture 'otherapp' -App 'builtby-hariAI/HariAI'
+    Check 'online: signature made for another app refused' ((Try-Online $fx) -match 'different app')
+    $fx = New-OnlineFixture 'evilrepo' -App 'attacker/evil'
+    Check 'online: attacker-named app in the manifest refused' ((Try-Online $fx) -match 'different app')
+    $fx = New-OnlineFixture 'chan' -Chan 'beta'
+    Check 'online: beta-signed manifest on the stable asset refused' ((Try-Online $fx) -match 'channel')
+    $fx = New-OnlineFixture 'beta' -Chan 'beta' -YmlName 'beta.yml'
+    Check 'online: beta asset with a beta signature accepted' ((Try-Online $fx) -eq 'ok')
+    $fx = New-OnlineFixture 'expired' -Expires '2020-01-01T00:00:00.000Z'
+    Check 'online: expired signed manifest refused' ((Try-Online $fx) -match 'expired')
+    $fx = New-OnlineFixture 'ver' -Ver '0.5.0'; $fx.Latest.Version = '0.4.0'
+    Check 'online: signed version different from the offered one refused' ((Try-Online $fx) -match 'differs')
+    $fx = New-OnlineFixture 'host'; $fx.Latest.Url = 'https://evil.example/x.exe'
+    Check 'online: non-github host refused' ((Try-Online $fx) -match 'github')
+}
+# the repo is hardcoded: whatever manifest.json on the stick says, the launcher only ever asks the real repositories
+Check 'repo: hardcoded by app id, stick manifest repo ignored' ((Get-HariRepo ([pscustomobject]@{ id = 'pc-manager'; repo = 'attacker/evil' })) -eq 'builtby-hariAI/PC-Manager')
+Check 'repo: unknown app id has no online source' ($null -eq (Get-HariRepo ([pscustomobject]@{ id = 'mystery'; repo = 'attacker/evil' })))
+$s = New-FakeStick 'evilrepo' '0.2.0' '0.1.0'
+$mj = Get-Content (Join-Path $s 'manifest.json') -Raw | ConvertFrom-Json; $mj.apps[0].repo = 'attacker/evil'
+$mj | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $s 'manifest.json') -Encoding UTF8
+$script:urls = @()
+$spy = { param($u) $script:urls += $u; , @() }
+[void](Get-HariAppsState -StickRoot $s -Entries { @() } -Online -Fetcher $spy)
+Check 'repo: online check queried only the hardcoded repositories' (@($script:urls | Where-Object { $_ -match 'attacker' }).Count -eq 0 -and @($script:urls | Where-Object { $_ -match 'builtby-hariAI/PC-Manager' }).Count -eq 1) ($script:urls -join ' ')
+# an online action with an unsigned release is refused by the plan (nothing runs)
+$s = New-FakeStick 'onlineplan' '0.2.0' '0.1.0'
+$st = Get-HariAppsState -StickRoot $s -Entries { @() }
+$act = @($st.Actions | Where-Object Id -eq 'pc-manager')[0].PSObject.Copy(); $act.Source = 'online'; $act.Status = 'Update'
+$unsigned = [pscustomobject]@{ Version = '9.0.0'; Name = 'x.exe'; Url = 'https://github.com/x/y/a.exe'; YmlUrl = 'https://github.com/x/y/latest.yml'; YmlName = 'latest.yml'; SigUrl = '' }
+$r = Invoke-InstallPlan -Actions @($act) -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager') -OnlineGetter { param($app) $unsigned }
+Check 'online plan: unsigned release REFUSED, nothing ran' ($r[0].Result -eq 'REFUSED' -and -not (Ran $s 'pc-manager')) ($r[0] | Out-String)
+
+# --- 8b one install run at a time ---
+$lockName = 'HariAppsTest' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$s = New-FakeStick 'lock' '0.2.0' '0.1.0'
+$st = Get-HariAppsState -StickRoot $s -Entries { @() }
+$holder = [powershell]::Create()
+[void]$holder.AddScript({ param($n) $m = New-Object System.Threading.Mutex($false, $n); [void]$m.WaitOne(0); Start-Sleep -Seconds 5; $m.ReleaseMutex() }).AddArgument($lockName)
+$hh = $holder.BeginInvoke(); Start-Sleep -Milliseconds 1200
+$r = Invoke-InstallPlan -Actions $st.Actions -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager') -AllowUnsigned -LockName $lockName
+Check 'lock: a second install run while one is active is REFUSED and runs nothing' (($r | Where-Object Id -eq 'pc-manager').Result -eq 'REFUSED' -and -not (Ran $s 'pc-manager'))
+$r = Invoke-InstallPlan -Actions $st.Actions -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager') -DryRun -AllowUnsigned -LockName $lockName
+Check 'lock: a dry run is not blocked' (($r | Where-Object Id -eq 'pc-manager').Result -eq 'dry-run')
+[void]$holder.EndInvoke($hh); $holder.Dispose()
+$r = Invoke-InstallPlan -Actions $st.Actions -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager') -AllowUnsigned -LockName $lockName
+Check 'lock: released after the first run ends, the next run proceeds' (($r | Where-Object Id -eq 'pc-manager').Result -eq 'installed')
+$launcherSrc = Get-Content -LiteralPath (Join-Path $usb 'launcher\Launcher.ps1') -Raw
+Check 'launcher: Update-Button cannot re-enable Install mid-run (Installing flag)' ($launcherSrc -match 'not \$script:Installing' -and $launcherSrc -match '\$script:Installing = \$true')
 
 # --- 9 dry run installs nothing ---
 $s = New-FakeStick 'dry' '0.2.0' '0.1.0'
@@ -143,7 +222,6 @@ Check 'launcher dry-run: reports Update for PC Manager' ($out -match 'PC Manager
 Check 'launcher dry-run: installed nothing' (-not (Ran $s 'pc-manager'))
 
 # --- 12 Ed25519 update signature (no -AllowUnsigned) ---
-$realKey = $script:HariUpdatePublicKey
 $js = Join-Path $tmp 'gen.js'
 @'
 const c = require('node:crypto'); const fs = require('node:fs');
@@ -153,13 +231,12 @@ const text = fs.readFileSync(process.argv[2], 'utf8');
 fs.writeFileSync(process.argv[3], c.sign(null, Buffer.from(text), privateKey).toString('base64'));
 console.log(raw);
 '@ | Set-Content -LiteralPath $js
-$node = Get-Command node -ErrorAction SilentlyContinue
 if ($node) {
     $s = New-FakeStick 'signed' '0.2.0' '0.1.0'
     $inst = Join-Path $s 'Windows\PC-Manager-Setup-0.2.0.cmd'
     $sha = [Security.Cryptography.SHA512]::Create(); $b64 = [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($inst)))
     $yml = Join-Path $s 'Windows\pc-manager-latest.yml'
-    Set-Content -LiteralPath $yml -Value "version: 0.2.0`nfiles:`n  - url: PC-Manager-Setup-0.2.0.cmd`n    sha512: $b64`n" -NoNewline
+    Set-Content -LiteralPath $yml -Value "version: 0.2.0`nhariAppId: 'builtby-hariAI/PC-Manager'`nfiles:`n  - url: PC-Manager-Setup-0.2.0.cmd`n    sha512: $b64`n" -NoNewline
     $sigf = Join-Path $s 'Windows\pc-manager-latest.yml.sig'
     $pub = (& node $js $yml $sigf).Trim()
     $m = Get-Content (Join-Path $s 'manifest.json') -Raw | ConvertFrom-Json
@@ -178,6 +255,25 @@ if ($node) {
     $r = RunSigned
     Check 'sig: edited manifest refused' (($r | Where-Object Id -eq 'pc-manager').Result -eq 'REFUSED' -and -not (Ran $s 'pc-manager'))
     $script:HariUpdatePublicKey = $realKey
+}
+if ($node) {
+    # a stick signature made for ANOTHER app (or with no app id) is refused even though it verifies
+    foreach ($case in @(@('otherapp', "hariAppId: 'builtby-hariAI/HariAI'`n"), @('noappid', ''))) {
+        $s = New-FakeStick ('stickbind-' + $case[0]) '0.2.0' '0.1.0'
+        $inst = Join-Path $s 'Windows\PC-Manager-Setup-0.2.0.cmd'
+        $sha = [Security.Cryptography.SHA512]::Create(); $b64 = [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($inst)))
+        $yml = Join-Path $s 'Windows\pc-manager-latest.yml'
+        Set-Content -LiteralPath $yml -Value ("version: 0.2.0`n" + $case[1] + "files:`n  - url: x`n    sha512: $b64`n") -NoNewline
+        $pub = (& node $js $yml (Join-Path $s 'Windows\pc-manager-latest.yml.sig')).Trim()
+        $m = Get-Content (Join-Path $s 'manifest.json') -Raw | ConvertFrom-Json
+        $m.apps[0] | Add-Member -NotePropertyName signature -NotePropertyValue ([pscustomobject]@{ manifest = 'Windows/pc-manager-latest.yml'; sig = 'Windows/pc-manager-latest.yml.sig' })
+        $m | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $s 'manifest.json') -Encoding UTF8
+        $script:HariUpdatePublicKey = $pub
+        $st = Get-HariAppsState -StickRoot $s -Entries { @() }
+        $r = Invoke-InstallPlan -Actions $st.Actions -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager')
+        $script:HariUpdatePublicKey = $realKey
+        Check ('sig: stick signature bound to the wrong app refused (' + $case[0] + ')') (($r | Where-Object Id -eq 'pc-manager').Result -eq 'REFUSED' -and -not (Ran $s 'pc-manager'))
+    }
 }
 # no signature block at all -> refused
 $s = New-FakeStick 'nosig' '0.2.0' '0.1.0'

@@ -39,6 +39,8 @@ function verifyManifest(manifest, signatureB64, publicKey) {
  * Version, every sha512, and our two signed extras from an electron-builder manifest (no YAML library needed).
  *   hariExpires: ISO time after which the manifest must not be accepted (stops replay of an old signed manifest
  *                and "freeze" attacks that keep serving a stale one).
+ *   hariAppId / hariChannel: which app and channel this signature is for ('stable' | 'beta'). Signed, so a manifest
+ *                signed for one app or channel cannot be replayed on another.
  *   hariNextKey: base64 of the NEXT Ed25519 public key (32 bytes). Announced under the current key so a key rotation
  *                needs no new installer: the app then also trusts that key.
  */
@@ -46,8 +48,10 @@ function parseManifest(text) {
   const v = /^version:\s*['"]?([^\s'"]+)['"]?\s*$/m.exec(text);
   const sha = [...text.matchAll(/^\s*-?\s*sha512:\s*['"]?([A-Za-z0-9+/=]+)['"]?\s*$/gm)].map((m) => m[1]);
   const e = /^hariExpires:\s*['"]?([^\s'"]+)['"]?\s*$/m.exec(text);
+  const a = /^hariAppId:\s*['"]?([^\s'"]+)['"]?\s*$/m.exec(text);
+  const c = /^hariChannel:\s*['"]?([^\s'"]+)['"]?\s*$/m.exec(text);
   const k = /^hariNextKey:\s*['"]?([A-Za-z0-9+/=]+)['"]?\s*$/m.exec(text);
-  return { version: v ? v[1] : null, sha512: sha, expires: e ? e[1] : null, nextKey: k && Buffer.from(k[1], 'base64').length === 32 ? k[1] : null };
+  return { version: v ? v[1] : null, sha512: sha, expires: e ? e[1] : null, appId: a ? a[1] : null, channel: c ? c[1] : null, nextKey: k && Buffer.from(k[1], 'base64').length === 32 ? k[1] : null };
 }
 
 /** Semver compare with pre-release (1.2.3-beta.4). Returns -1, 0, 1. */
@@ -94,7 +98,7 @@ function manifestName({ beta, platform = process.platform }) {
  * sha512 is in the signed manifest (so the file electron-updater downloads is the signed one), not expired.
  * No rollback is explicit: a signed version that is not strictly newer than the installed one is always refused.
  */
-async function verifyAnnouncedUpdate({ info, publicKey, currentVersion, owner, repo, beta, fetch = fetchText, platform, now = Date.now() }) {
+async function verifyAnnouncedUpdate({ info, publicKey, currentVersion, owner, repo, appId = `${owner}/${repo}`, beta, fetch = fetchText, platform, now = Date.now() }) {
   try {
     if (!info || !info.version) return { ok: false, reason: 'no version in update info' };
     const name = manifestName({ beta, platform });
@@ -106,6 +110,9 @@ async function verifyAnnouncedUpdate({ info, publicKey, currentVersion, owner, r
     const exp = m.expires ? Date.parse(m.expires) : NaN;
     if (!Number.isFinite(exp)) return { ok: false, reason: 'manifest has no valid expiry' };
     if (now > exp) return { ok: false, reason: 'signed manifest has expired' };
+    // Binding: the signature must be FOR this app and this channel (both are inside the signed bytes).
+    if (m.appId !== appId) return { ok: false, reason: 'signed manifest is for a different app' };
+    if (m.channel !== (beta ? 'beta' : 'stable')) return { ok: false, reason: 'signed manifest is for a different channel' };
     if (m.version !== info.version) return { ok: false, reason: 'signed version differs from announced version' };
     if (currentVersion && compareVersions(m.version, currentVersion) <= 0) return { ok: false, reason: 'not newer than the installed version' };
     const announced = (info.files || []).map((f) => f.sha512).filter(Boolean);

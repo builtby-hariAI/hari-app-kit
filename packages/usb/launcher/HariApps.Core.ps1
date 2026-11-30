@@ -182,6 +182,15 @@ function Get-AppAction {
     [pscustomobject]$r
 }
 
+# ---------- the only repositories this launcher will ever install from ----------
+# Hardcoded on purpose: manifest.json on the stick is NOT signed, so a repo name taken from it could point the
+# launcher at an attacker's repository. Unknown app ids have no online source at all.
+$script:HariRepos = @{ 'pc-manager' = 'builtby-hariAI/PC-Manager'; 'hariai' = 'builtby-hariAI/HariAI' }
+function Get-HariRepo($App) {
+    if ($App -and $App.PSObject.Properties['id'] -and $script:HariRepos.ContainsKey([string]$App.id)) { return $script:HariRepos[[string]$App.id] }
+    return $null
+}
+
 # ---------- optional online check (never required) ----------
 # Fetcher: scriptblock($url) -> parsed JSON (injectable). Default uses a short timeout and swallows every error.
 function Get-OnlineLatest {
@@ -202,8 +211,10 @@ function Get-OnlineLatest {
             if (-not $best -or (Compare-HariVersion $v $best.Version) -eq 1) {
                 $asset = @($r.assets) | Where-Object { $_.name -match 'Setup.*\.exe$' } | Select-Object -First 1
                 $yml = @($r.assets) | Where-Object { $_.name -match '^(latest|beta)\.yml$' } | Select-Object -First 1
+                $sig = if ($yml) { @($r.assets) | Where-Object { $_.name -eq ($yml.name + '.sig') } | Select-Object -First 1 } else { $null }
                 $best = [pscustomobject]@{ Version = $v; Url = $(if ($asset) { $asset.browser_download_url } else { '' }); Name = $(if ($asset) { $asset.name } else { '' });
-                                          YmlUrl = $(if ($yml) { $yml.browser_download_url } else { '' }); Page = $r.html_url }
+                                          YmlUrl = $(if ($yml) { $yml.browser_download_url } else { '' }); YmlName = $(if ($yml) { $yml.name } else { '' });
+                                          SigUrl = $(if ($sig) { $sig.browser_download_url } else { '' }); Page = $r.html_url }
             }
         }
         return $best
@@ -220,27 +231,88 @@ function Invoke-HariInstaller {
     return $p.ExitCode
 }
 
-# Downloads an online installer to a temp folder and verifies it against the release's own sha512 manifest.
+# The identity/channel/expiry a SIGNED manifest must carry (written by scripts/sign-update.js), so a signature made
+# for another app or channel, or an old one, cannot be replayed here. Returns $null when fine, else the reason.
+function Test-HariSignedBinding([string]$Text, [string]$AppId, [string]$Channel, [switch]$RequireFresh) {
+    $app = [regex]::Match($Text, "(?m)^hariAppId:[ `t]*['""]?([^ `t'""`r`n]+)").Groups[1].Value
+    if (-not $app) { return 'the signed manifest does not name an app' }
+    if ($app -ne $AppId) { return "the signed manifest is for a different app ($app)" }
+    if ($Channel) {
+        $ch = [regex]::Match($Text, "(?m)^hariChannel:[ `t]*['""]?([^ `t'""`r`n]+)").Groups[1].Value
+        if ($ch -ne $Channel) { return "the signed manifest is for the '$ch' channel, not '$Channel'" }
+    }
+    if ($RequireFresh) {
+        $e = [regex]::Match($Text, "(?m)^hariExpires:[ `t]*['""]?([^ `t'""`r`n]+)").Groups[1].Value
+        $when = [datetime]::MinValue
+        if (-not $e -or -not [datetime]::TryParse($e, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$when)) { return 'the signed manifest has no valid expiry' }
+        if ($when -lt [datetime]::UtcNow) { return 'the signed manifest has expired' }
+    }
+    return $null
+}
+
+# Downloads an online installer and refuses it unless the release manifest carries a valid Ed25519 signature (the SAME
+# check as stick builds), is bound to this app + channel, names this version, is not expired, and lists the installer's
+# sha512. -Repo is the hardcoded repository (never taken from the stick); the signed hariAppId must equal it.
 function Get-OnlineInstaller {
-    param([Parameter(Mandatory)]$Latest, [string]$TempDir = (Join-Path $env:TEMP 'HariApps'), [scriptblock]$Downloader)
+    param([Parameter(Mandatory)]$Latest, [Parameter(Mandatory)][string]$Repo, [string]$TempDir = (Join-Path $env:TEMP 'HariApps'), [scriptblock]$Downloader,
+          [string]$PublicKey = $script:HariUpdatePublicKey)
     if (-not $Latest.Url -or -not $Latest.YmlUrl) { throw 'The online release has no Setup file or manifest' }
-    if ($Latest.Url -notmatch '^https://github\.com/' -or $Latest.YmlUrl -notmatch '^https://github\.com/') { throw 'Only github.com downloads are allowed' }
+    if (-not $Latest.SigUrl) { throw 'The online release has no signature file (.sig), refusing it' }
+    foreach ($u in $Latest.Url, $Latest.YmlUrl, $Latest.SigUrl) { if ($u -notmatch '^https://github[.]com/') { throw 'Only github.com downloads are allowed' } }
     if (-not (Test-Path -LiteralPath $TempDir)) { New-Item -ItemType Directory -Path $TempDir -Force | Out-Null }
     if (-not $Downloader) { $Downloader = { param($u, $f) Invoke-WebRequest -Uri $u -OutFile $f -UseBasicParsing -TimeoutSec 600 } }
-    $exe = Join-Path $TempDir $Latest.Name; $yml = Join-Path $TempDir ($Latest.Name + '.yml')
+    $exe = Join-Path $TempDir $Latest.Name; $yml = Join-Path $TempDir ($Latest.Name + '.yml'); $sigf = $yml + '.sig'
+    # 1. the manifest and its signature first: nothing else is downloaded unless they verify
     & $Downloader $Latest.YmlUrl $yml
+    & $Downloader $Latest.SigUrl $sigf
+    if (-not (Test-HariManifestSignature $yml $sigf $PublicKey)) { throw 'The online release signature does not verify with the Hari public key, refusing it' }
+    $txt = Get-Content -LiteralPath $yml -Raw
+    $ver = [regex]::Match($txt, "(?m)^version:[ `t]*['""]?([^ `t'""`r`n]+)").Groups[1].Value
+    if ($ver -ne $Latest.Version) { throw "The signed version ($ver) differs from the offered version ($($Latest.Version)), refusing it" }
+    $chan = $(if ($Latest.PSObject.Properties['YmlName'] -and $Latest.YmlName -like 'beta*') { 'beta' } else { 'stable' })
+    $why = Test-HariSignedBinding -Text $txt -AppId $Repo -Channel $chan -RequireFresh
+    if ($why) { throw "$why, refusing it" }
+    # 2. only now the installer, which must be the one the signed manifest lists
     & $Downloader $Latest.Url $exe
-    $want = ([regex]::Match((Get-Content -LiteralPath $yml -Raw), '(?m)^sha512:\s*(\S+)')).Groups[1].Value
-    if (-not $want) { throw 'The release manifest has no sha512' }
     $sha = [System.Security.Cryptography.SHA512]::Create(); $fs = [System.IO.File]::OpenRead($exe)
     try { $got = [Convert]::ToBase64String($sha.ComputeHash($fs)) } finally { $fs.Dispose(); $sha.Dispose() }
-    if ($got -ne $want) { Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue; throw 'Downloaded installer does not match the release sha512, refusing it' }
+    if ($txt -notmatch [regex]::Escape($got)) { Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue; throw 'Downloaded installer is not the one in the signed manifest (sha512), refusing it' }
     $exe
 }
 
+# ---------- one install run at a time ----------
+# A named mutex: a second launcher window, a -NoGui run or a re-enabled button can never start a second installer.
+function Enter-HariInstallLock([string]$Name = 'LocalHariAppsUsbInstall') {
+    $m = New-Object System.Threading.Mutex($false, $Name)
+    $got = $false
+    try { $got = $m.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $got = $true }
+    if ($got) { return $m }
+    $m.Dispose(); return $null
+}
+function Exit-HariInstallLock($Lock) { if ($Lock) { try { $Lock.ReleaseMutex() } catch { }; $Lock.Dispose() } }
+
 # ---------- the plan ----------
 # Items: array of Get-AppAction results the user selected. Returns step results; -DryRun runs nothing.
+# Public entry: takes the single-instance lock for a real run (a dry run changes nothing, so it needs none), then runs the plan.
 function Invoke-InstallPlan {
+    param([Parameter(Mandatory)]$Actions, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$StickRoot,
+          [string[]]$Select = @(), [switch]$DryRun, [switch]$AllowUnsigned, [scriptblock]$Runner, [scriptblock]$Pump = { },
+          [scriptblock]$OnlineGetter, [scriptblock]$AfterInstall, [scriptblock]$Say = { param($t) }, [string]$LockName = 'LocalHariAppsUsbInstall')
+    $lock = $null
+    if (-not $DryRun) {
+        $lock = Enter-HariInstallLock -Name $LockName
+        if (-not $lock) {
+            Write-HariLog 'install refused: another install run is already in progress'
+            return @($Actions | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.Name; Status = $_.Status; Result = 'REFUSED'; ExitCode = $null; Detail = 'Another install is already running. Wait for it to finish.' } })
+        }
+    }
+    try {
+        $p = @{} + $PSBoundParameters; [void]$p.Remove('LockName')
+        return @(Invoke-InstallPlanCore @p)
+    } finally { Exit-HariInstallLock $lock }
+}
+
+function Invoke-InstallPlanCore {
     param([Parameter(Mandatory)]$Actions, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$StickRoot,
           [string[]]$Select = @(), [switch]$DryRun, [switch]$AllowUnsigned, [scriptblock]$Runner, [scriptblock]$Pump = { },
           [scriptblock]$OnlineGetter, [scriptblock]$AfterInstall, [scriptblock]$Say = { param($t) })
@@ -273,7 +345,12 @@ function Invoke-InstallPlan {
         } else {
             if ($DryRun) { $path = '(would download ' + $a.OnlineVersion + ' from GitHub and verify sha512)' }
             else {
-                try { $latest = if ($OnlineGetter) { & $OnlineGetter $app } else { Get-OnlineLatest -Repo $app.repo }; $path = Get-OnlineInstaller -Latest $latest }
+                try {
+                    $repo = Get-HariRepo $app
+                    if (-not $repo) { throw 'No known online source for this app' }
+                    $latest = if ($OnlineGetter) { & $OnlineGetter $app } else { Get-OnlineLatest -Repo $repo }
+                    $path = Get-OnlineInstaller -Latest $latest -Repo $repo
+                }
                 catch { $res.Result = 'REFUSED'; $res.Detail = $_.Exception.Message; Write-HariLog "$($a.Name): online install refused, $($res.Detail)"; $results += [pscustomobject]$res; continue }
             }
         }
@@ -303,7 +380,8 @@ function Get-HariAppsState {
     foreach ($app in $m.apps) {
         $inst = Get-InstalledApp -DisplayName $app.uninstallName -ExeName $app.exe -Entries $Entries
         $ov = ''
-        if ($Online -and $app.repo) { $o = Get-OnlineLatest -Repo $app.repo -Fetcher $Fetcher; if ($o) { $ov = $o.Version } }
+        $repo = Get-HariRepo $app
+        if ($Online -and $repo) { $o = Get-OnlineLatest -Repo $repo -Fetcher $Fetcher; if ($o) { $ov = $o.Version } }
         $acts += Get-AppAction -App $app -Installed $inst -OnlineVersion $ov -StickRoot $StickRoot
     }
     [pscustomobject]@{
@@ -386,6 +464,11 @@ function Test-SignedRelease {
     $txt = Get-Content -LiteralPath $mf -Raw
     $ver = [regex]::Match($txt, '(?m)^version:\s*[''"]?([^\s''"]+)').Groups[1].Value
     if ($ver -ne $App.version) { return [pscustomobject]@{ Ok = $false; Reason = "signed version ($ver) differs from the offered version ($($App.version))" } }
+    # bound to THIS app (and a channel): a signature made for another app or channel is refused. No expiry check for a stick (offline).
+    $repo = Get-HariRepo $App
+    if (-not $repo) { return [pscustomobject]@{ Ok = $false; Reason = 'no known identity for this app' } }
+    $why = Test-HariSignedBinding -Text $txt -AppId $repo -Channel ''
+    if ($why) { return [pscustomobject]@{ Ok = $false; Reason = $why } }
     $inst = Join-Path $StickRoot $App.file
     $sha = [System.Security.Cryptography.SHA512]::Create(); $fs = [IO.File]::OpenRead($inst)
     try { $b64 = [Convert]::ToBase64String($sha.ComputeHash($fs)) } finally { $fs.Dispose(); $sha.Dispose() }

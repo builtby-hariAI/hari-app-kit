@@ -1,5 +1,5 @@
 {
-  "name": "@hari/usb",
+  "name": "@builtbyhari/usb",
   "version": "0.1.0",
   "private": true,
   "description": "One-click offline installer and updater USB stick for Hari's apps",

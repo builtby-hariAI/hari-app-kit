@@ -15,7 +15,7 @@ const kp = crypto.generateKeyPairSync('ed25519');
 const privPem = kp.privateKey.export({ type: 'pkcs8', format: 'pem' });
 const rawPub = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
 const SHA = 'AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf0123456789+/AbCdEf01234567==';
-const yml = (v, sha = SHA) => `version: ${v}\nfiles:\n  - url: App-Setup-${v}.exe\n    sha512: ${sha}\n    size: 123\npath: App-Setup-${v}.exe\nsha512: ${sha}\nreleaseDate: '2026-11-30T00:00:00.000Z'\nhariExpires: '2099-01-01T00:00:00.000Z'\n`;
+const yml = (v, sha = SHA, app = 'o/r', ch = 'stable') => `version: ${v}\nfiles:\n  - url: App-Setup-${v}.exe\n    sha512: ${sha}\n    size: 123\npath: App-Setup-${v}.exe\nsha512: ${sha}\nreleaseDate: '2026-11-30T00:00:00.000Z'\nhariExpires: '2099-01-01T00:00:00.000Z'\nhariAppId: '${app}'\nhariChannel: '${ch}'\n`;
 
 function mockAu() {
   const au = new EventEmitter();
@@ -129,7 +129,7 @@ test('version compare and manifest parse', () => {
   assert.equal(compareVersions('1.0.0-beta.2', '1.0.0'), -1);
   assert.equal(compareVersions('1.0.0-beta.10', '1.0.0-beta.2'), 1);
   assert.equal(compareVersions('2.0.0', '2.0.0'), 0);
-  assert.deepEqual(parseManifest(yml('1.1.0')), { version: '1.1.0', sha512: [SHA, SHA], expires: '2099-01-01T00:00:00.000Z', nextKey: null });
+  assert.deepEqual(parseManifest(yml('1.1.0')), { version: '1.1.0', sha512: [SHA, SHA], expires: '2099-01-01T00:00:00.000Z', appId: 'o/r', channel: 'stable', nextKey: null });
 });
 
 test('release scripts: key pair never goes into a git work tree; sign-update writes .sig that verifies', () => {
@@ -146,10 +146,14 @@ test('release scripts: key pair never goes into a git work tree; sign-update wri
     fs.writeFileSync(path.join(dist, 'latest.yml'), yml('1.1.0'));
     fs.writeFileSync(path.join(dist, 'beta-mac.yml'), yml('1.2.0-beta.1'));
     fs.writeFileSync(path.join(dist, 'other.yml'), 'x');
-    assert.deepEqual(signDir(dist, r.keyFile).sort(), ['beta-mac.yml', 'latest.yml']);
+    assert.deepEqual(signDir(dist, r.keyFile, { appId: 'o/r' }).sort(), ['beta-mac.yml', 'latest.yml']);
     assert.equal(verifyManifest(fs.readFileSync(path.join(dist, 'latest.yml')), fs.readFileSync(path.join(dist, 'latest.yml.sig'), 'utf8'), r.publicKey), true);
     assert.ok(!fs.existsSync(path.join(dist, 'other.yml.sig')));
-    assert.throws(() => signDir(dist, ''), /HARI_UPDATE_KEY_FILE/);
+    assert.throws(() => signDir(dist, ''), /HARI_UPDATE_KEY_FILE|HARI_UPDATE_APP_ID/);
+    assert.throws(() => signDir(dist, r.keyFile, { appId: '' }), /HARI_UPDATE_APP_ID/);
+    const mf = fs.readFileSync(path.join(dist, 'beta-mac.yml'), 'utf8');
+    assert.match(mf, /hariAppId: 'o\/r'/); assert.match(mf, /hariChannel: 'beta'/);
+    assert.match(fs.readFileSync(path.join(dist, 'latest.yml'), 'utf8'), /hariChannel: 'stable'/);
   } finally {
     for (const d of [keyDir, dist, refused]) fs.rmSync(d, { recursive: true, force: true });
   }
@@ -162,4 +166,23 @@ test('key generation passes the real git check outside a checkout (tmp dir, alwa
     assert.ok(fs.existsSync(r.keyFile));
     assert.ok(!path.resolve(r.keyFile).startsWith(path.resolve(__dirname, '..', '..', '..') + path.sep), 'key must not be in the repo tree');
   } finally { fs.rmSync(keyDir, { recursive: true, force: true }); }
+});
+
+test('binding: a signature for another app or another channel is refused (replay)', async () => {
+  for (const [name, m, opts] of [
+    ['other app', yml('1.1.0', SHA, 'o/other'), {}],
+    ['beta manifest on stable', yml('1.1.0', SHA, 'o/r', 'beta'), {}],
+    ['no binding at all', yml('1.1.0').replace(/hariAppId:.*\n/, '').replace(/hariChannel:.*\n/, ''), {}],
+  ]) {
+    const t = make({ manifest: m, sig: signManifest(m, privPem) }); await announce(t.au, '1.1.0');
+    assert.equal(t.au.downloads, 0, name); assert.equal(t.events[0][1], 'UPDATE_SIGNATURE', name);
+  }
+  // a stable manifest must not be accepted by an updater on the beta channel either
+  const au = mockAu(); const m = yml('1.1.0');
+  const u = createUpdater({ autoUpdater: au, publicKey: rawPub, owner: 'o', repo: 'r', beta: true, currentVersion: '1.0.0', fetchManifest: async (url) => (url.endsWith('.sig') ? signManifest(m, privPem) : m) });
+  u.on('error', () => {}); await announce(au, '1.1.0'); assert.equal(au.downloads, 0);
+  // explicit appId option
+  const au2 = mockAu(); const m2 = yml('1.1.0', SHA, 'com.example.app');
+  const u2 = createUpdater({ autoUpdater: au2, publicKey: rawPub, owner: 'o', repo: 'r', appId: 'com.example.app', currentVersion: '1.0.0', fetchManifest: async (url) => (url.endsWith('.sig') ? signManifest(m2, privPem) : m2) });
+  u2.on('error', () => {}); await announce(au2, '1.1.0'); assert.equal(au2.downloads, 1);
 });

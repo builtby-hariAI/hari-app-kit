@@ -19,6 +19,7 @@ const SIX_HOURS = 6 * 60 * 60 * 1000;
  * @property {string} owner          REQUIRED (with publicKey): GitHub owner of the release repo; the signed manifest is fetched from the release.
  * @property {string} repo           REQUIRED (with publicKey): GitHub repo name.
  * @property {string} [currentVersion] Installed version (default: the updater's own). An update that is not newer is refused (no downgrade, no replay).
+ * @property {string} [appId]       Identity the signed manifest must name (hariAppId). Default `owner/repo`. Must match HARI_UPDATE_APP_ID at signing time.
  * @property {boolean} [insecureAllowUnsigned] Development only: skip signature checks. Never set in a shipped app.
  * @property {string} [keysFile]     JSON file remembering NEXT keys announced by a validly signed manifest (key rotation). Optional; without it a rotation only lasts until restart.
  * @property {Function} [fetchManifest] Inject (url) => Promise<string> (tests).
@@ -117,7 +118,7 @@ function createUpdater(options = {}) {
   au.on('update-available', async (i) => {
     if (!insecure) {
       const cur = options.currentVersion || (au.currentVersion && (au.currentVersion.version || String(au.currentVersion))) || null;
-      const r = await sig.verifyAnnouncedUpdate({ info: i, publicKey: trustedKeys, currentVersion: cur, owner: options.owner, repo: options.repo, beta, fetch: options.fetchManifest });
+      const r = await sig.verifyAnnouncedUpdate({ info: i, publicKey: trustedKeys, currentVersion: cur, owner: options.owner, repo: options.repo, appId: options.appId, beta, fetch: options.fetchManifest });
       if (r.ok) rememberKey(r.nextKey);
       if (!r.ok) {
         const e = Object.assign(new Error('Update refused: ' + r.reason), { code: 'UPDATE_SIGNATURE' });

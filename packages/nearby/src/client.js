@@ -2,7 +2,6 @@
 'use strict';
 // Sender side of LocalSend v2: register/probe, prepare-upload, upload, cancel.
 const https = require('node:https');
-const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -13,7 +12,9 @@ const { fingerprintOfDer, normFp } = require('./cert');
 // `peer.fingerprint` when we know it (self-signed certs: the fingerprint IS the identity).
 function request(peer, method, pathAndQuery, { body, stream, headers = {}, signal, timeout = 15000, identity } = {}) {
   return new Promise((resolve, reject) => {
-    const lib = peer.protocol === 'http' ? http : https;
+    // HTTPS only. A peer record claiming protocol 'http' (e.g. from an announce) is never followed.
+    if (peer.protocol === 'http') return reject(Object.assign(new Error('plain_http_refused'), { code: 'plain_http_refused' }));
+    const lib = https;
     const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
     const h = { ...headers };
     if (data) { h['content-type'] = 'application/json'; h['content-length'] = data.length; }
@@ -21,9 +22,9 @@ function request(peer, method, pathAndQuery, { body, stream, headers = {}, signa
       host: peer.address, port: peer.port, method, path: pathAndQuery, headers: h, rejectUnauthorized: false, signal,
       timeout: timeout || undefined,
       // Current LocalSend apps require the client to present its own (self-signed) certificate too.
-      ...(peer.protocol === 'http' ? {} : { agent: false, ...(identity ? { cert: identity.cert, key: identity.key } : {}) }),
+      agent: false, ...(identity ? { cert: identity.cert, key: identity.key } : {}),
     }, (res) => {
-      if (peer.protocol !== 'http' && peer.fingerprint && peer.verifyFingerprint !== false) {
+      if (peer.fingerprint && peer.verifyFingerprint !== false) {
         const cert = res.socket.getPeerCertificate && res.socket.getPeerCertificate(true);
         const got = cert && cert.raw ? fingerprintOfDer(cert.raw) : null;
         if (got && normFp(got) !== normFp(peer.fingerprint)) {
@@ -50,7 +51,7 @@ async function register(peer, myInfo, opts = {}) {
   const r = await request({ ...peer, verifyFingerprint: false }, 'POST', `${P.API}/register`, { body: myInfo, timeout: 3000, ...opts });
   if (r.status !== 200) return null;
   const info = P.parseInfo(r.json);
-  return info ? { ...info, address: peer.address, port: peer.port, protocol: peer.protocol } : null;
+  return info ? { ...info, address: peer.address, port: peer.port, protocol: 'https' } : null;
 }
 
 // Resolve a "send" item to { name, size, open(), sha256() }.

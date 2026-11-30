@@ -58,10 +58,10 @@ function createDiscovery({ getInfo, identity, targets, multicastAddress = P.MULT
   return { start, stop, announce: () => sendMulticast(true) };
 }
 
-// HTTP discovery: POST /register to one address. Resolves a peer or null. Tries https then http.
+// HTTP discovery: POST /register to one address. Resolves a peer or null. HTTPS only.
 async function probe(address, ports, ownInfo, identity) {
   for (const port of ports) {
-    for (const protocol of ['https', 'http']) {
+    for (const protocol of ['https']) {
       try {
         const got = await client.register({ address, port, protocol }, ownInfo, { identity });
         if (got) return got;

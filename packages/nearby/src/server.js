@@ -15,6 +15,7 @@ const P = require('./protocol');
 const { uniquePath, sanitizeFileName } = require('./safe-name');
 const { fingerprintOfDer, normFp } = require('./cert');
 const { markReceived } = require('./motw');
+const client = require('./client');
 
 const MB = 1024 * 1024;
 const normIp = (a) => String(a || '').replace(/^::ffff:/, '');
@@ -32,10 +33,13 @@ function createReceiver(opts) {
     onIncoming, onProgress = () => {}, onReceived = () => {}, onPeerSeen = () => {}, onEvent = () => {},
     isTrusted = () => false, // (fingerprint) => true for the owner's own paired devices: they may skip the PIN
     maxSessions = 4, markFile = markReceived,
+    notifyCancel = null, // (target) => Promise; default POSTs LocalSend v2 /cancel to the sender (best effort)
     useHttp = false, allowInsecureHttp = false, // plain HTTP exists for tests only and must be opted into twice
   } = opts;
   if (useHttp && allowInsecureHttp !== true) throw new Error('plain_http_refused');
   const servers = [];
+  let running = false; // true only while every listener is up; after close() the receiver answers 503 and never prompts
+  const sockets = new Set(); // every open connection, so close() can cut them all
   const sessions = new Map(); // sessionId -> session; at most one per peer
   const pinFails = new Map(); // ip -> { n, until }
 
@@ -123,6 +127,7 @@ function createReceiver(opts) {
     res.on('close', () => { if (s.pending && !res.writableFinished) { s.aborted = true; dropSession(s, 'offer-abandoned'); } });
 
     let verdict = false;
+    if (!running) { dropSession(s); return reply(res, 503, { message: 'Receiver is not running' }); }
     if (typeof onIncoming === 'function') {
       const offer = {
         sessionId: s.id,
@@ -139,6 +144,7 @@ function createReceiver(opts) {
     }
     s.pending = false;
     if (s.aborted || s.closed) return;
+    if (!running) { dropSession(s); return reply(res, 503, { message: 'Receiver is not running' }); }
     let accepted = verdict === true ? [...s.files.keys()] : Array.isArray(verdict) ? verdict.filter((id) => s.files.has(id)) : [];
     if (accepted.length === 0) { dropSession(s, 'declined'); return reply(res, 403, { message: 'Rejected' }); }
     const tokens = {};
@@ -177,6 +183,7 @@ function createReceiver(opts) {
         cb(null, chunk);
       },
     });
+    f.req = req;
     f.out = fs.createWriteStream(f.part, { flags: 'wx', mode: 0o600 });
     try {
       await pipeline(req, meter, f.out);
@@ -204,10 +211,24 @@ function createReceiver(opts) {
     }
   }
 
+  // Content-Length must be a single header made of digits only, within the cap for the endpoint (else 400).
+  // A request with no Content-Length (chunked) is allowed: the body readers and the size meter enforce their own caps.
+  function badContentLength(req, p) {
+    const raw = req.rawHeaders;
+    let count = 0; let value = null;
+    for (let i = 0; i < raw.length; i += 2) if (raw[i].toLowerCase() === 'content-length') { count++; value = raw[i + 1]; }
+    if (count === 0) return false;
+    if (count > 1 || !/^[0-9]{1,15}$/.test(value)) return true;
+    const cap = p === `${P.API}/upload` ? maxFileSize : 4 * MB;
+    return Number(value) > cap;
+  }
+
   async function route(req, res) {
+    if (!running) return reply(res, 503, { message: 'Receiver is not running' });
     const ip = normIp(req.socket.remoteAddress);
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
+    if (badContentLength(req, p)) { res.setHeader('connection', 'close'); return reply(res, 400, { message: 'Invalid Content-Length' }); }
     try {
       if (req.method === 'GET' && p === `${P.API}/info`) { const { port, protocol, announce, ...i } = getInfo(); return reply(res, 200, i); }
       if (req.method === 'POST' && p === `${P.API}/register`) {
@@ -240,22 +261,45 @@ function createReceiver(opts) {
     if (!addresses.length) throw new Error('no_bind_address');
     if (addresses.some((a) => a === '0.0.0.0' || a === '::')) throw new Error('wildcard_bind_refused');
     let bound = port;
+    try {
     for (const addr of addresses) {
       const srv = useHttp ? http.createServer(route) : https.createServer({ key: identity.key, cert: identity.cert, minVersion: 'TLSv1.2', requestCert: true, rejectUnauthorized: false }, route);
       srv.requestTimeout = 0; srv.headersTimeout = 30000;
       await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(bound, addr, resolve); });
       if (bound === 0) bound = srv.address().port; // reuse the same port on the other addresses
+      if (!srv.listening) throw new Error('not_listening');
+      srv.on('connection', (sock) => { sockets.add(sock); sock.once('close', () => sockets.delete(sock)); });
       servers.push(srv);
     }
+    } catch (e) { close(); throw e; } // a clash on any address: nothing stays half-listening
+    running = true; // only now: every address is confirmed listening
     return bound;
   }
 
   function close() {
+    running = false;
     for (const s of [...sessions.values()]) dropSession(s, 'closed');
     for (const s of servers.splice(0)) { s.closeAllConnections && s.closeAllConnections(); s.close(); }
+    for (const k of [...sockets]) { try { k.destroy(); } catch { /* gone */ } }
+    sockets.clear();
   }
 
-  return { listen, close, get session() { return [...sessions.values()].pop() || null; }, get sessionCount() { return sessions.size; } };
+  // Receiver-side cancel of a running incoming transfer: aborts the upload (the sender's request is answered 409 or cut),
+  // deletes every partial file, drops the session and tells the sender (LocalSend v2 POST /cancel). Returns true if it existed.
+  function cancel(sessionId) {
+    const s = sessions.get(sessionId);
+    if (!s) return false;
+    const target = { address: s.ip, port: s.sender && s.sender.port, protocol: 'https', fingerprint: s.fp || (s.sender && s.sender.fingerprint), sessionId };
+    for (const f of s.files.values()) { if (f.req) { try { f.req.destroy(); } catch { /* gone */ } } }
+    dropSession(s, 'cancelled-by-receiver'); // destroys write streams, removes .part files, forgets the session
+    if (target.port) {
+      const send = notifyCancel || ((t) => client.request({ address: t.address, port: t.port, protocol: 'https', fingerprint: t.fingerprint }, 'POST', `${P.API}/cancel?sessionId=${encodeURIComponent(t.sessionId)}`, { timeout: 3000, identity }));
+      try { Promise.resolve(send(target)).catch(() => {}); } catch { /* best effort */ }
+    }
+    return true;
+  }
+
+  return { listen, close, cancel, get session() { return [...sessions.values()].pop() || null; }, get running() { return running; }, get sessionCount() { return sessions.size; } };
 }
 
 module.exports = { createReceiver };

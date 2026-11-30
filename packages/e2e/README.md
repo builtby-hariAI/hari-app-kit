@@ -1,4 +1,4 @@
-# @hari/e2e
+# @builtbyhari/e2e
 
 Local click-through tests for the Electron apps, so a Beta is checked without anyone clicking.
 Built by Hari - MIT License.
