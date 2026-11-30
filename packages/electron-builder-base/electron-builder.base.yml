@@ -1,0 +1,41 @@
+# Built by Hari - MIT License
+# Shared electron-builder settings. An app extends this file and sets productName
+# (and optionally its own appId, files, icons). See template/electron-builder.yml.
+#
+#   extends: ./node_modules/@builtby-hari/electron-builder-base/electron-builder.base.yml
+#   productName: My App
+#
+# appId pattern: com.builtbyhari.<app>  (set in the app config, not here)
+# appId: set it in the app, pattern com.builtbyhari.<app> (a ${name} macro breaks the NSIS uninstaller)
+copyright: Built by Hari - MIT License
+directories:
+  output: dist
+asar: true
+compression: normal
+# GitHub Releases is the update source. The repo name is read from package.json "repository".
+# Releases themselves are created by .github/workflows/release.yml, not by electron-builder.
+publish:
+  - provider: github
+    owner: builtby-hariAI
+
+win:
+  target:
+    - { target: nsis, arch: [x64] }  # Setup.exe, per-user
+    - { target: zip, arch: [x64] }   # portable zip
+  artifactName: ${productName}-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false                  # per-user install, no admin
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+mac:
+  target:
+    - { target: dmg, arch: universal }
+    - { target: zip, arch: universal }
+  category: public.app-category.utilities
+  identity: null                     # unsigned for now (see docs/DESIGN.md)
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+dmg:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}

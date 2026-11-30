@@ -1,0 +1,68 @@
+# Built by Hari - MIT License
+# NOTE: GitHub Actions is disabled for these repos. Documentation only; run scripts/scan.ps1 / `npm test` locally.
+# Reusable secrets/PII scan. Fails the run on any hit.
+#
+#   jobs:
+#     scan:
+#       uses: builtby-hariAI/hari-app-kit/.github/workflows/scan.yml@main
+#       with:
+#         forbidden-words: "word one, another"   # optional, comma or newline separated
+#       secrets: inherit                          # optional FORBIDDEN_WORDS secret
+#
+# The workflow file of a public repo is public, so keep real names out of `with:`.
+# Put the private list in a repository secret named FORBIDDEN_WORDS instead.
+name: scan
+
+on:
+  workflow_call:
+    inputs:
+      forbidden-words:
+        description: Case-insensitive substrings that must not appear in tracked files (comma or newline separated)
+        type: string
+        default: ''
+      gitleaks-version:
+        type: string
+        default: '8.21.2'
+      exclude:
+        description: Space-separated git pathspecs to skip in the word check
+        type: string
+        default: ''
+    secrets:
+      FORBIDDEN_WORDS:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (secrets, full history)
+        shell: bash
+        env:
+          V: ${{ inputs.gitleaks-version }}
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --no-banner --verbose
+          rm -f gitleaks
+      - name: Forbidden words
+        shell: bash
+        env:
+          WORDS_INPUT: ${{ inputs.forbidden-words }}
+          WORDS_SECRET: ${{ secrets.FORBIDDEN_WORDS }}
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          words=$(printf '%s\n%s\n' "$WORDS_INPUT" "$WORDS_SECRET" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' || true)
+          if [ -z "$words" ]; then echo "No forbidden words configured, skipping."; exit 0; fi
+          printf '%s\n' "$words" > "$RUNNER_TEMP/words.txt"
+          # shellcheck disable=SC2086
+          if git grep -n -I -i -F -f "$RUNNER_TEMP/words.txt" -- . $EXCLUDE > "$RUNNER_TEMP/hits.txt"; then
+            echo "::error::Forbidden words found (files and lines below; the words themselves are not echoed)"
+            cut -d: -f1,2 "$RUNNER_TEMP/hits.txt"
+            exit 1
+          fi
+          echo "No forbidden words found."

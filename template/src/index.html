@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Built by Hari - MIT License -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'">
+  <title>Hello App</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
+    header, main, footer { padding: 12px 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: #2e7d32; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+    .badge[hidden] { display: none; }
+    main { flex: 1; }
+    label { display: block; margin: 8px 0; }
+    footer { font-size: 12px; opacity: .7; border-top: 1px solid #8884; }
+    footer[hidden] { display: none; }
+    button.link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Hello App</h1>
+    <span id="badge" class="badge" hidden>Update ready</span>
+  </header>
+  <main>
+    <p>Version <span id="version"></span> (channel: <span id="channel"></span>)</p>
+    <label><input type="checkbox" id="beta"> Get Beta updates</label>
+    <label><input type="checkbox" id="game"> Game Mode (pauses updates)</label>
+    <label><input type="checkbox" id="footer"> Show "Built by Hari" in the footer</label>
+    <h2>About</h2>
+    <p id="about"></p>
+  </main>
+  <footer id="foot" hidden>Built by Hari - <button class="link" id="aboutLink">github.com/builtby-hariAI</button></footer>
+  <script src="renderer.js"></script>
+</body>
+</html>
