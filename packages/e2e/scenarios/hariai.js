@@ -4,7 +4,7 @@
 const mock = require('../mock-ollama');
 module.exports = {
   name: 'hariai',
-  appDir: process.env.HARIAI_DIR || 'C:/Developer/Projects/_wt/hariai-shell/win',
+  appDir: process.env.HARIAI_DIR || 'G:/Developer/Projects/_wt/hariai-shell/win',
   setup: async (ctx) => { ctx.mock = await mock.start(); },
   teardown: async (ctx) => { await ctx.mock.close(); },
   // HARIAI_USER_DATA = temp profile; HARIAI_OLLAMA_HOST = the mock (the brain accepts local hosts only)
