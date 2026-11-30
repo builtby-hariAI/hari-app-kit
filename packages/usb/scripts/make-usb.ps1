@@ -6,11 +6,12 @@
 param(
     [Parameter(Mandatory)][string]$Target,
     [switch]$DryRun,
-    [string]$PcmDist = 'G:\Developer\Projects\_wt\pcm-shell\dist',
-    [string[]]$HariAiDist = @('G:\Developer\Projects\_wt\hariai-update\win\dist', 'G:\Developer\Projects\_wt\hariai-int\win\dist'),
-    [string]$PcmGuides = 'G:\Developer\Projects\_wt\pcm-guides\docs\guide',
-    [string]$HariAiGuides = 'G:\Developer\Projects\_wt\hariai-guides\docs\guide',
-    [string]$IconFile = 'G:\Developer\Projects\_wt\pcm-shell\build\brand\icon.ico',
+    # Where the built installers and guides are. No machine-specific defaults: pass them, or leave one out to skip it.
+    [string]$PcmDist = '',
+    [string[]]$HariAiDist = @(),
+    [string]$PcmGuides = '',
+    [string]$HariAiGuides = '',
+    [string]$IconFile = '',
     [switch]$IncludePortable,
     [switch]$AllowUnsigned,   # development only: allow a build without a verified .sig (the launcher will still refuse it)
     [int]$HeadroomMB = 50
@@ -29,7 +30,7 @@ $home_ = Join-Path $targetRoot $folderName
 function Find-Build([string[]]$Dirs, [string]$Pattern) {
     $best = $null
     foreach ($d in $Dirs) {
-        if (-not (Test-Path -LiteralPath $d)) { continue }
+        if (-not $d -or -not (Test-Path -LiteralPath $d)) { continue }
         foreach ($f in Get-ChildItem -LiteralPath $d -File -Filter '*.exe' -ErrorAction SilentlyContinue) {
             $m = [regex]::Match($f.Name, $Pattern)
             if (-not $m.Success) { continue }
@@ -71,7 +72,7 @@ foreach ($a in $apps) {
     }
 }
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $usbDir 'launcher') -File -Filter '*.ps1') { Add-Copy $f.FullName ('Launcher\' + $f.Name) }
-if (Test-Path -LiteralPath $IconFile) { Add-Copy $IconFile 'hari-apps.ico' }
+if ($IconFile -and (Test-Path -LiteralPath $IconFile)) { Add-Copy $IconFile 'hari-apps.ico' }
 
 # ---- guides: Markdown -> Hari Signature HTML ----
 $css = @'
@@ -125,7 +126,7 @@ $guideFiles = New-Object System.Collections.ArrayList   # @{ Rel; Html }
 $index = New-Object System.Text.StringBuilder
 [void]$index.AppendLine('<h1>Hari Apps guides</h1><p>Plain-English help. Works offline.</p>')
 foreach ($g in @(@{ name = 'PC Manager'; dir = $PcmGuides; sub = 'PC-Manager' }, @{ name = 'HariAI'; dir = $HariAiGuides; sub = 'HariAI' })) {
-    if (-not (Test-Path -LiteralPath $g.dir)) { continue }
+    if (-not $g.dir -or -not (Test-Path -LiteralPath $g.dir)) { continue }
     [void]$index.AppendLine('<h2>' + $g.name + '</h2><ul class="guides">')
     foreach ($f in Get-ChildItem -LiteralPath $g.dir -File -Filter '*.md' | Sort-Object { if ($_.Name -eq 'README.md') { '' } else { $_.Name } }) {
         $md = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8
@@ -148,7 +149,7 @@ if not exist "%~dp0Hari Apps\Launcher\Launcher.ps1" (
   pause
   exit /b 1
 )
-start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1"
+start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1"
 '@ -replace "`r?`n", "`r`n"
 $macReadme = "Built by Hari - MIT License`r`n`r`nMac builds (.dmg) will be copied here from the Mac mini later.`r`nFor now use the Windows installer on a Windows PC, or download the Mac app from the GitHub Releases page.`r`n"
 $desktopIni = "[.ShellClassInfo]`r`nIconResource=hari-apps.ico,0`r`nInfoTip=Hari Apps: install and update`r`n"

@@ -20,3 +20,11 @@ test('usb installer: root cmd is tiny and only launches the real launcher', () =
   assert.match(m[1], /Hari Apps\\Launcher\\Launcher\.ps1/);
   assert.doesNotMatch(m[1], /del |rmdir|format |reg /i);
 });
+
+test('make-usb.ps1 starts PowerShell by full path and has no machine-specific default paths', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const s = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'make-usb.ps1'), 'utf8');
+  assert.ok(s.includes('start "" "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"'));
+  assert.ok(!/start "" powershell\.exe/.test(s));
+  assert.ok(!/G:\\Developer/i.test(s), 'dev-machine paths must be parameters');
+});
