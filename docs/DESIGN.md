@@ -3,6 +3,16 @@
 Decided with Hari on 30 Nov 2026 (30 questions). This is the source of truth for every build agent.
 GitHub account: **builtby-hariAI**. All repos are **public**, MIT, "Built by Hari".
 
+## Update 30 Nov (later): ONE holistic app
+
+Hari: "one holistic HariAI app and PC Manager that works on both Mac and PC". This overrides the split below where they conflict.
+
+- **One app named HariAI** (Windows + macOS). PC Manager is its built-in **PC** section (dashboard, sensors, Game Mode, cleanup, startup apps, launch pad, guides). The AI is built in; only the **model download** is optional, from Settings (so the first install stays small and light).
+- **One repo:** once the in-flight PRs land, HariAI's code moves into the PC-Manager repo (`ai/`), and repos are renamed: old `HariAI` → `HariAI-legacy` (archived), `PC-Manager` → `HariAI` (GitHub keeps redirects). One installer, one updater, one release.
+- **Primus** (Hari's private Mac voice assistant) stays private and separate. It connects only through the shared conventions (`docs/CONVENTIONS.md`) and HariAI's local API on 127.0.0.1. No Primus code or data in public repos.
+- **Device sync:** opt-in, local network (or Tailscale), end-to-end encrypted, no cloud: memory.md, notes and settings between Hari's PC and Mac. Off by default.
+- Local API (127.0.0.1 + per-install token) exposes `system_stats`, notes/memory and Game Mode state, so other local apps (Primus) can read them.
+
 ## Repos
 
 | Repo | What |
