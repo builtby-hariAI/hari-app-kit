@@ -1,13 +1,13 @@
 # Built by Hari - MIT License
 # Hari Apps launcher: a small Hari Signature window (WinForms, fully offline) that installs or updates PC Manager (and HariAI, optional).
-#   -DryRun   : show what would happen, install nothing (prints a text report, no window)
+#   -DryRun   : show what would happen, install nothing (window shows a dry-run; with -NoGui prints a text report)
 #   -NoGui    : same plan without a window (use with -DryRun, or to install unattended)
 #   -WithHariAI : also select HariAI in -NoGui mode (off by default)
 #   -Offline  : skip the optional GitHub check
 # Test hook: HARI_APPS_FAKE_UNINSTALL=<json file> replaces the registry reader.
 param(
     [string]$StickRoot = (Split-Path -Parent $PSScriptRoot),
-    [switch]$DryRun, [switch]$NoGui, [switch]$WithHariAI, [switch]$Offline,
+    [switch]$DryRun, [switch]$NoGui, [switch]$WithHariAI, [switch]$Offline, [switch]$AllowUnsigned,
     [string]$LogPath
 )
 $ErrorActionPreference = 'Stop'
@@ -41,9 +41,9 @@ $state = Get-HariAppsState -StickRoot $StickRoot -Entries $entries -Online:(-not
 $manifest = $state.Manifest
 
 # ---------------- no window ----------------
-if ($NoGui -or $DryRun) {
+if ($NoGui) {
     $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($WithHariAI -and $_.Id -eq 'hariai') } | ForEach-Object { $_.Id })
-    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$DryRun `
+    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$DryRun -AllowUnsigned:$AllowUnsigned `
         -AfterInstall { param($a) Start-InstalledApp $a } -Say { param($t) Write-Host $t }
     if ($DryRun) { Show-Report $state $results } else { $results | Format-Table -AutoSize | Out-String | Write-Output }
     if ($results | Where-Object { $_.Result -in 'REFUSED', 'FAILED' }) { exit 1 }
@@ -63,7 +63,7 @@ else       { $T = @{ bg = '#eef1fb'; sf = '#ffffff'; bd = '#c9d1ee'; tx = '#141a
 $font = 'Segoe UI'
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Hari Apps'; $form.StartPosition = 'CenterScreen'; $form.ClientSize = New-Object System.Drawing.Size(560, 520)
+$form.Text = $(if ($DryRun) { 'Hari Apps (dry run)' } else { 'Hari Apps' }); $form.StartPosition = 'CenterScreen'; $form.ClientSize = New-Object System.Drawing.Size(560, 520)
 $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false; $form.BackColor = C $T.bg; $form.ForeColor = C $T.tx
 $form.Font = New-Object System.Drawing.Font($font, 10)
 $ico = Join-Path $StickRoot 'hari-apps.ico'; if (Test-Path -LiteralPath $ico) { try { $form.Icon = New-Object System.Drawing.Icon($ico) } catch { } }
@@ -167,7 +167,7 @@ $btn.Add_Click({
     $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($cards[$_.Id].Check -and $cards[$_.Id].Check.Checked) } | ForEach-Object { $_.Id })
     $say = { param($t) $msgL.Text = $t; [System.Windows.Forms.Application]::DoEvents() }
     Write-HariLog ('--- GUI install, selected: ' + ($sel -join ', '))
-    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel `
+    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$DryRun -AllowUnsigned:$AllowUnsigned `
         -Pump { [System.Windows.Forms.Application]::DoEvents() } -Say $say -AfterInstall { param($a) Start-InstalledApp $a }
     $bad = @($results | Where-Object { $_.Result -in 'REFUSED', 'FAILED' })
     if ($bad.Count) {
@@ -176,7 +176,7 @@ $btn.Add_Click({
     } else {
         $done = @($results | Where-Object { $_.Result -eq 'installed' })
         $msgL.ForeColor = C $T.up
-        $msgL.Text = $(if ($done.Count) { 'Done. ' + (($done | ForEach-Object { $_.Name }) -join ' and ') + ' installed. You can close this window.' } else { 'Nothing needed installing.' })
+        $msgL.Text = $(if ($done.Count) { 'Done. ' + (($done | ForEach-Object { $_.Name }) -join ' and ') + ' installed. You can close this window.' } else { $(if ($DryRun) { 'Dry run finished. Nothing was installed.' } else { 'Nothing needed installing.' }) })
     }
     $script:state = Get-HariAppsState -StickRoot $StickRoot -Entries $entries -Online:$false
     Update-Cards; $close.Enabled = $true; $close.Text = 'Close'
