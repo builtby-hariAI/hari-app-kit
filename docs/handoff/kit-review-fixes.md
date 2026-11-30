@@ -52,3 +52,16 @@ For Swift and HariAI Windows. Everything below is in `hari-app-kit` on branch `f
 ## 4. Not verified
 
 Only the Swift home hub (cf15864) was read from source; the other "Status" lines in additions.md come from CODE-REVIEW-swift.md. Sections C to E of additions.md are proposals to confirm against the real code. The hub fixture holds shapes, error names, limits and derivations, not the 48 Node-generated request vectors (`gen-hub-vectors.js` stays the source for those). gitleaks is not installed here, so scan layer 1 did not run.
+
+
+## Release candidate 2 (feat/kit-rc2)
+
+Merged in order: fix/kit-review, feat/setup-profile (scope renamed to `@builtbyhari/setup`), feat/persist, feat/mac-release (release-mac.sh now hard-fails on `scripts/licence-check.js`, directory via `LICENCE_DIR`, default `template`), feat/usb-installer, feat/e2e. feat/backend-fuzz had no commits (its nearby fuzz tests are untracked in `_wt/kit-fuzz` and were NOT merged).
+
+Security re-review fixes (each has a test):
+- USB online path: same Ed25519 check as stick builds, bound to app + channel + expiry + version; repositories hardcoded in the launcher (the stick manifest `repo` is ignored); the stick signature is also bound to the app id. One install run at a time (named mutex); Install cannot be re-enabled mid-run.
+- Setup import: pairing-key HMAC plus a confirm for any change to role, hub, transports or sync; unsigned bundles may only change cosmetic settings. Legacy `sync: true` never enables personality.
+- Update signing: `hariAppId` and `hariChannel` inside the signed manifest (`HARI_UPDATE_APP_ID` required when signing; `release.ps1` sets it from `-Repo`).
+- Nearby: HTTPS only; strict Content-Length; `stop()` cuts connections and nothing prompts unless running (503); a port clash or failed discovery leaves nothing listening; `parseAddress` handles IPv6 and bad ports; body timeout; receiver `cancel(sessionId)`.
+- Mac release: SUPublicEDKey must equal the signing key, build numbers must increase (`appcast.js check-build`), entitlements preserved.
+- Game Mode (matches Swift): pause and light hold only local AI. `decide()` now returns `localAiHeld` instead of `assistantPaused` and has no `game-mode-pause` brain reason. Setup vectors regenerated with the Swift generator into a scratch folder: `decide`, `conflicts`, `presets`, `validation`, `wizard` and `portable-export` are byte-identical to the Swift branch; `migration.json` (personality false for legacy `sync: true`) and `portable-import.json` (generator must now pass pairKey/confirm) differ and must be regenerated on the Swift branch.

@@ -33,6 +33,8 @@ $dist = Join-Path $AppDir 'dist'
 
 ##### Sign update manifests (Ed25519). Key path from env, key stays outside the repo. See docs/UPDATE-SIGNING.md
 if ($env:HARI_UPDATE_KEY_FILE) {
+  # The signature is bound to the app: hariAppId = owner/repo (the apps and the USB launcher refuse any other id).
+  if (-not $env:HARI_UPDATE_APP_ID) { if ($Repo) { $env:HARI_UPDATE_APP_ID = $Repo } else { throw 'Pass -Repo owner/name (or set HARI_UPDATE_APP_ID): signed manifests are bound to the app id.' } }
   & node (Join-Path $S 'sign-update.js') $dist; if ($LASTEXITCODE) { throw 'sign-update failed' }
 } else { Write-Warning 'HARI_UPDATE_KEY_FILE not set: dry run continues WITHOUT signed manifests (-Publish refuses to start without it).' }
 $files = @(Get-ChildItem $dist -File | Where-Object { $_.Name -match '\.(exe|zip|blockmap|dmg)$' -or $_.Name -match '^(latest|beta)(-mac|-linux)?\.yml(\.sig)?$' })

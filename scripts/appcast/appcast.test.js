@@ -101,3 +101,32 @@ test('CLI add + validate, length taken from the file', () => {
     assert.strictEqual(spawnSync(process.execPath, [cli, 'validate', f]).status, 1);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('build numbers must be integers and strictly greater than every published build', () => {
+  const feed = A.addItem(null, { ...base, version: '1.0.0', build: '7', channel: 'stable' }, { appTitle: 'A' });
+  const feed2 = A.addItem(feed, { ...base, version: '1.1.0-beta.1', build: '9', channel: 'beta', url: base.url.replace('1.0.0', '1.1.0') }, { appTitle: 'A' });
+  assert.strictEqual(A.maxBuild(feed2), 9);
+  assert.strictEqual(A.checkBuild(feed2, '10'), null);
+  assert.match(A.checkBuild(feed2, '9'), /not greater/);
+  assert.match(A.checkBuild(feed2, '3'), /not greater/, 'a beta build 9 also blocks a stable build 8');
+  assert.match(A.checkBuild(feed2, '1.2'), /plain integer/);
+  assert.match(A.checkBuild(feed2, ''), /plain integer/);
+  assert.strictEqual(A.checkBuild('', '1'), null, 'first release: no feed yet');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appcast-bn-'));
+  try {
+    const f = path.join(dir, 'a.xml'); fs.writeFileSync(f, feed2);
+    const run = (b) => spawnSync(process.execPath, [path.join(__dirname, 'appcast.js'), 'check-build', '--appcast', f, '--build', b], { encoding: 'utf8' });
+    assert.strictEqual(run('10').status, 0);
+    assert.strictEqual(run('9').status, 1);
+    assert.strictEqual(spawnSync(process.execPath, [path.join(__dirname, 'appcast.js'), 'check-build', '--appcast', path.join(dir, 'none.xml'), '--build', '1']).status, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('release-mac.sh gates: licence check, key match, build number, entitlements preserved (static check)', () => {
+  const sh = fs.readFileSync(path.join(__dirname, '..', 'release-mac.sh'), 'utf8');
+  assert.match(sh, /licence-check\.js/);
+  assert.match(sh, /SUPublicEDKey in the app .* does not match/);
+  assert.match(sh, /appcast\.js check-build/);
+  assert.match(sh, /--preserve-metadata=entitlements/);
+  assert.match(sh, /--entitlements "\$entitlements"/);
+});

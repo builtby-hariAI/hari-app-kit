@@ -29,7 +29,7 @@ function createReceiver(opts) {
   const {
     getInfo, identity, downloadsDir, pin = null,
     maxFileSize = 4096 * MB, maxTotalSize = 16384 * MB, maxFiles = 500,
-    promptTimeoutMs = 60000, sessionIdleMs = 5 * 60000,
+    bodyTimeoutMs = 30000, promptTimeoutMs = 60000, sessionIdleMs = 5 * 60000,
     onIncoming, onProgress = () => {}, onReceived = () => {}, onPeerSeen = () => {}, onEvent = () => {},
     isTrusted = () => false, // (fingerprint) => true for the owner's own paired devices: they may skip the PIN
     maxSessions = 4, markFile = markReceived,
@@ -54,6 +54,9 @@ function createReceiver(opts) {
   function readJson(req, limit = 4 * MB) {
     return new Promise((resolve, reject) => {
       const chunks = []; let n = 0;
+      const idle = setTimeout(() => { reject(new Error('body_timeout')); req.destroy(); }, bodyTimeoutMs); // a slow-loris body cannot hold a slot forever
+      idle.unref();
+      req.on('close', () => clearTimeout(idle));
       req.on('data', (c) => { n += c.length; if (n > limit) { reject(new Error('too_big')); req.destroy(); } else chunks.push(c); });
       req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { reject(e); } });
       req.on('error', reject);

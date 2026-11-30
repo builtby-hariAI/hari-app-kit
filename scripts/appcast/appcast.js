@@ -168,6 +168,21 @@ function validate(xml) {
   return errs;
 }
 
+// Highest numeric sparkle:version already in the feed (-1 when none). Builds must strictly increase, or Sparkle
+// treats a new release as older than an installed one and never offers it.
+function maxBuild(xml) {
+  let m = -1;
+  for (const b of itemBlocks(xml)) { const v = tag(b, 'sparkle:version'); if (/^[0-9]+$/.test(v) && Number(v) > m) m = Number(v); }
+  return m;
+}
+// Returns an error string, or null when `build` (CFBundleVersion) is a plain integer greater than everything in the feed.
+function checkBuild(xml, build) {
+  if (!/^[0-9]+$/.test(String(build || ''))) return 'CFBundleVersion must be a plain integer build number, got "' + build + '"';
+  const max = xml ? maxBuild(xml) : -1;
+  if (Number(build) <= max) return 'build number ' + build + ' is not greater than the highest already published (' + max + '); bump CFBundleVersion';
+  return null;
+}
+
 function parseArgs(argv) {
   const o = {};
   for (let i = 0; i < argv.length; i++) {
@@ -189,6 +204,12 @@ function main(argv) {
     if (errs.length) { errs.forEach((e) => console.error('INVALID: ' + e)); return 1; }
     console.log('appcast OK: ' + f); return 0;
   }
+  if (cmd === 'check-build') {
+    if (!a.appcast || !a.build) throw new Error('usage: check-build --appcast <file> --build <n>');
+    const err = checkBuild(fs.existsSync(a.appcast) ? fs.readFileSync(a.appcast, 'utf8') : '', a.build);
+    if (err) { console.error('BUILD NUMBER: ' + err); return 1; }
+    console.log('build number ' + a.build + ' OK'); return 0;
+  }
   if (cmd === 'add') {
     for (const k of ['appcast', 'version', 'url', 'sign-output']) if (!a[k]) throw new Error('--' + k + ' required');
     const sig = parseSignOutput(a['sign-output']);
@@ -209,7 +230,7 @@ function main(argv) {
   console.error('usage: appcast.js add|validate ...'); return 2;
 }
 
-module.exports = { renderItem, addItem, validate, wellFormed, parseSignOutput, notesToHtml, emptyFeed, rfc822 };
+module.exports = { maxBuild, checkBuild, renderItem, addItem, validate, wellFormed, parseSignOutput, notesToHtml, emptyFeed, rfc822 };
 
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error('error: ' + e.message); process.exitCode = 1; }

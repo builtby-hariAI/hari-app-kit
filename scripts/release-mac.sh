@@ -23,7 +23,7 @@ die() { echo "release-mac: $*" >&2; exit 1; }
 step() { printf '\n##### %s\n' "$*"; }
 
 tag=""; repo=""; name=""; kind="stable"; app=""; scheme=""; project=""; workspace=""; build_cmd=""
-notes=""; appcast="updates/appcast.xml"; min_os=""; skip_tests=0; publish=0
+notes=""; appcast="updates/appcast.xml"; min_os=""; skip_tests=0; publish=0; entitlements=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -38,6 +38,7 @@ while [ $# -gt 0 ]; do
     --notes) notes="${2:?--notes needs a value}"; shift 2 ;;
     --appcast) appcast="${2:?--appcast needs a value}"; shift 2 ;;
     --min-os) min_os="${2:?--min-os needs a value}"; shift 2 ;;
+    --entitlements) entitlements="${2:?--entitlements needs a value}"; shift 2 ;;
     --skip-tests) skip_tests=1; shift ;;
     --publish) publish=1; shift ;;
     -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
@@ -117,6 +118,16 @@ for k in SUPublicEDKey SUFeedURL; do
   case "$v" in *REPLACE_ME*) die "$k still contains REPLACE_ME" ;; esac
 done
 build_no="$(plist_get CFBundleVersion)"
+# The key the app will verify updates with must be the key that signs them: SUPublicEDKey in the BUILT app has to equal
+# the public key of the private key sign_update will use (Keychain). Otherwise every user's update fails after publishing.
+if [ -n "${SPARKLE_PUBLIC_KEY:-}" ]; then want_key="$SPARKLE_PUBLIC_KEY"
+elif [ -n "${SPARKLE_BIN:-}" ] && [ -x "$SPARKLE_BIN/generate_keys" ]; then want_key="$("$SPARKLE_BIN/generate_keys" -p)"
+else die "cannot learn the signing public key: set SPARKLE_PUBLIC_KEY, or SPARKLE_BIN with generate_keys inside"; fi
+have_key="$(plist_get SUPublicEDKey)"
+[ "$have_key" = "$want_key" ] || die "SUPublicEDKey in the app ($have_key) does not match the signing key's public key ($want_key); fix Info.plist before releasing"
+echo "SUPublicEDKey matches the Sparkle signing key"
+# Build numbers must increase monotonically across every release already in the appcast.
+node scripts/appcast/appcast.js check-build --appcast "$appcast" --build "$build_no" || die "build number check failed"
 [ -n "$min_os" ] || min_os="$(plist_get LSMinimumSystemVersion)"
 [ -n "$min_os" ] || min_os="13.0"
 echo "built $app  archs: $archs  version: $version  build: $build_no  min macOS: $min_os"
@@ -140,14 +151,24 @@ list="$dist/.sign-list"
 find "$app/Contents" \( -name '*.xpc' -o -name '*.app' -o -name '*.framework' -o -name '*.dylib' -o -name 'Autoupdate' -o -name 'Updater' \) \
   -not -path '*/Headers/*' |
   awk '{ print length($0) "\t" $0 }' | sort -rn | cut -f2- > "$list"
+# Re-signing with --force drops entitlements unless told otherwise: nested code keeps what it had
+# (--preserve-metadata=entitlements), and the main app gets --entitlements FILE when one is given.
 sign() {
-  if [ "$identity" = "-" ]; then codesign --force --sign - --timestamp=none "$1"
-  else codesign --force --sign "$identity" --timestamp "$1"; fi
+  if [ "$identity" = "-" ]; then codesign --force --sign - --timestamp=none --preserve-metadata=entitlements "$@"
+  else codesign --force --sign "$identity" --timestamp --preserve-metadata=entitlements "$@"; fi
 }
 while IFS= read -r item; do sign "$item"; done < "$list"
-sign "$app"
+if [ -n "$entitlements" ]; then
+  [ -f "$entitlements" ] || die "entitlements file not found: $entitlements"
+  sign --entitlements "$entitlements" "$app"
+else
+  sign "$app"
+fi
 rm -f "$list"
 codesign --verify --deep --strict --verbose=2 "$app"
+if [ -n "$entitlements" ]; then
+  codesign -d --entitlements :- "$app" 2>/dev/null | grep -q "<key>" || die "entitlements were lost while signing $app"
+fi
 echo "Not notarized: on another Mac the first launch needs System Settings > Privacy & Security > Open Anyway."
 
 # ---------------------------------------------------------------- 4. zip + dmg + checksums

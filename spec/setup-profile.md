@@ -35,7 +35,7 @@ Presets carry no identity; hub identity is filled at pairing.
 
 - Listeners: `local-api` on loopback always. Only a hub binds remote listeners (`pairing`, `sync`, `home-brain`), only on an allowed transport that is up (Tailscale by default, LAN opt-in). Nothing binds all interfaces.
 - Local model needs 16 GB RAM, or 8 GB plus a GPU with 4 GB VRAM.
-- Game Mode: `pause` stops the assistant (and the hub's brain serving); `light` stops the local model but cloud/hub chat continues; `ignore` does nothing.
+- Game Mode: `pause` and `light` both hold only this device's LOCAL AI (the local model and on-device voice processing); hub chat and Claude-routed requests (claude-cli, own key) continue. On a hub, home-brain requests that would use its local model are refused while Claude-routed ones are served. `decide()` reports `localAiHeld` (no separate paused state) and the `paused_game_mode` card shows when the local model is enabled and held. `ignore` does nothing.
 - Hub offline: a connected device uses a non-hub brain (`local-fallback`, edits queued) or, with none, `read-only`.
 
 ## Conflicts
@@ -45,5 +45,5 @@ Presets carry no identity; hub identity is filled at pairing.
 ## Migration, export/import, wizard
 
 - `migrate` runs pure steps N to N+1 (v1 legacy to v2); newer versions are refused. `loadProfile`/`saveProfile` write atomically with a `.bak`.
-- `exportSetup` produces `{format:"hari-setup", sha256, hmac?}` without device identity or secrets; a hub's export carries the hub's reachable identity. `importSetup` verifies the hash (and the HMAC when the pairing key is given), migrates, and lands a hub's setup as `connected`. Send it only over the authenticated pairing channel.
+- `exportSetup` produces `{format:"hari-setup", sha256, hmac?}` without device identity or secrets; a hub's export carries the hub's reachable identity. `importSetup` verifies the hash, migrates, and lands a hub's setup as `connected`. Anything that changes `role`, `hub`, `transports` or `sync` relative to the device's `current` profile needs a valid pairing-key HMAC (`signature_required` otherwise) AND a `confirm(changes)` that returns true (`confirm_required`); an unsigned bundle may only change cosmetic settings. Legacy `sync: true` migrates to every item except `personality`, which needs its own explicit opt-in. Send it only over the authenticated pairing channel.
 - `wizard`: pure state machine (`start, current, answer, back, finish`); steps preset, device-kind, role, hub, transports, sync, brain, game-mode, privacy, updates, review.
