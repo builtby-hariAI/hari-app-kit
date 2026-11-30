@@ -15,7 +15,8 @@
 #   SPARKLE_BIN            folder that contains Sparkle's sign_update (or SPARKLE_SIGN_UPDATE = full path to it). Required.
 #   CODESIGN_IDENTITY      default "-" (ad-hoc). Or the exact name of your free "Apple Development: ..." identity;
 #                          use the SAME identity every time so macOS keeps Microphone/Keychain permissions.
-#   DIST                   output folder, default dist-mac
+#   SPARKLE_LICENSE        Sparkle's full LICENSE file (auto-found next to SPARKLE_BIN if possible); copied into the app
+#   DIST                output folder, default dist-mac
 set -eu
 
 die() { echo "release-mac: $*" >&2; exit 1; }
@@ -75,6 +76,9 @@ if [ "$skip_tests" -eq 0 ]; then
 fi
 step "scan"
 scripts/scan.sh
+step "licence check"
+if [ -f scripts/licence-check.js ]; then node scripts/licence-check.js
+else echo "TODO: scripts/licence-check.js not present yet (lands with fix/kit-review); licence gate skipped"; fi
 
 # ---------------------------------------------------------------- 2. build
 step "build"
@@ -116,6 +120,18 @@ build_no="$(plist_get CFBundleVersion)"
 [ -n "$min_os" ] || min_os="$(plist_get LSMinimumSystemVersion)"
 [ -n "$min_os" ] || min_os="13.0"
 echo "built $app  archs: $archs  version: $version  build: $build_no  min macOS: $min_os"
+
+# Ship Sparkle's FULL licence text (its LICENSE also lists bundled third-party code) inside the app, before
+# signing, because the signature seals Resources. The About screen must embed the same full text.
+lic=""
+for c in "${SPARKLE_LICENSE:-}" "${SPARKLE_BIN:-}/../LICENSE" "${SPARKLE_BIN:-}/../../LICENSE"; do
+  if [ -n "$c" ] && [ -f "$c" ]; then lic="$c"; break; fi
+done
+[ -n "$lic" ] || die "Sparkle LICENSE not found: set SPARKLE_LICENSE to the LICENSE file from the Sparkle package"
+mkdir -p "$app/Contents/Resources/Licenses"
+cp "$lic" "$app/Contents/Resources/Licenses/Sparkle-LICENSE.txt"
+if [ -f THIRD-PARTY-NOTICES.txt ]; then cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/Licenses/"; fi
+echo "licences bundled in Contents/Resources/Licenses"
 
 # ---------------------------------------------------------------- 3. codesign (no notarization)
 step "codesign (identity: $identity)"
