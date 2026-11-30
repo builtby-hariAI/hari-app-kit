@@ -1,7 +1,9 @@
 // Built by Hari - MIT License
 'use strict';
 // Receiver: HTTPS (self-signed) server speaking LocalSend v2 prepare-upload / upload / cancel / register / info.
-// One transfer session at a time. Nothing is saved until the onIncoming hook accepts.
+// Security defaults: mutual TLS (the sender must present a certificate, and the alias/fingerprint it claims must be the
+// certificate it presents), no plain-HTTP fallback, PIN required for devices that are not trusted, one session per peer
+// with an idle timeout, Mark-of-the-Web on every saved file. Nothing is saved until the onIncoming hook accepts.
 const https = require('node:https');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -11,6 +13,8 @@ const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const P = require('./protocol');
 const { uniquePath, sanitizeFileName } = require('./safe-name');
+const { fingerprintOfDer, normFp } = require('./cert');
+const { markReceived } = require('./motw');
 
 const MB = 1024 * 1024;
 const normIp = (a) => String(a || '').replace(/^::ffff:/, '');
@@ -26,10 +30,13 @@ function createReceiver(opts) {
     maxFileSize = 4096 * MB, maxTotalSize = 16384 * MB, maxFiles = 500,
     promptTimeoutMs = 60000, sessionIdleMs = 5 * 60000,
     onIncoming, onProgress = () => {}, onReceived = () => {}, onPeerSeen = () => {}, onEvent = () => {},
-    useHttp = false, // tests only: plain HTTP
+    isTrusted = () => false, // (fingerprint) => true for the owner's own paired devices: they may skip the PIN
+    maxSessions = 4, markFile = markReceived,
+    useHttp = false, allowInsecureHttp = false, // plain HTTP exists for tests only and must be opted into twice
   } = opts;
+  if (useHttp && allowInsecureHttp !== true) throw new Error('plain_http_refused');
   const servers = [];
-  let session = null; // the single active session
+  const sessions = new Map(); // sessionId -> session; at most one per peer
   const pinFails = new Map(); // ip -> { n, until }
 
   const resolveDir = () => path.resolve(typeof downloadsDir === 'function' ? downloadsDir() : downloadsDir);
@@ -57,7 +64,7 @@ function createReceiver(opts) {
       if (f.out) { try { f.out.destroy(); } catch { /* gone */ } }
       if (f.part && f.status !== 'done') { try { fs.unlinkSync(f.part); } catch { /* not created */ } }
     }
-    if (session === s) session = null;
+    sessions.delete(s.id);
     if (reason) onEvent({ type: reason, sessionId: s.id });
   }
 
@@ -67,8 +74,26 @@ function createReceiver(opts) {
     s.timer.unref();
   }
 
+  // Fingerprint of the certificate the peer presented in the TLS handshake (null if none, or plain HTTP).
+  function peerFingerprint(req) {
+    const sock = req.socket;
+    if (!sock || typeof sock.getPeerCertificate !== 'function') return null;
+    const c = sock.getPeerCertificate();
+    return c && c.raw ? fingerprintOfDer(c.raw) : null;
+  }
+  // Mutual TLS gate. Returns the peer fingerprint, or undefined after answering 403. In insecure (test) HTTP mode: null.
+  function requirePeer(req, res) {
+    if (useHttp) return null;
+    const fp = peerFingerprint(req);
+    if (!fp) { reply(res, 403, { message: 'Client certificate required' }); return undefined; }
+    return fp;
+  }
+
   async function handlePrepare(req, res, url, ip) {
-    if (pin) {
+    const peerFp = requirePeer(req, res);
+    if (peerFp === undefined) return;
+    const trusted = !!(peerFp && isTrusted(peerFp));
+    if (pin && !trusted) {
       const fail = pinFails.get(ip);
       if (fail && fail.n >= 5 && Date.now() < fail.until) return reply(res, 429, { message: 'Too many requests' });
       const given = url.searchParams.get('pin');
@@ -83,12 +108,16 @@ function createReceiver(opts) {
     try { body = await readJson(req); } catch { return reply(res, 400, { message: 'Invalid body' }); }
     const parsed = P.parsePrepareUpload(body, { maxFiles });
     if (!parsed) return reply(res, 400, { message: 'Invalid body' });
-    if (session) return reply(res, 409, { message: 'Blocked by another session' });
+    // the claimed identity must be the presented certificate (no alias or fingerprint spoofing)
+    if (peerFp && normFp(parsed.info.fingerprint) !== normFp(peerFp)) return reply(res, 403, { message: 'Fingerprint does not match certificate' });
+    const peerKey = peerFp || ip;
+    if ([...sessions.values()].some((x) => x.peerKey === peerKey)) return reply(res, 409, { message: 'Blocked by another session' });
+    if (sessions.size >= maxSessions) return reply(res, 429, { message: 'Too many requests' });
     const total = parsed.files.reduce((a, f) => a + f.size, 0);
     if (parsed.files.some((f) => f.size > maxFileSize) || total > maxTotalSize) return reply(res, 403, { message: 'Rejected: too large' });
 
-    const s = { id: P.randomId(), ip, sender: parsed.info, files: new Map(), closed: false, pending: true, aborted: false };
-    session = s; touch(s);
+    const s = { id: P.randomId(), ip, peerKey, fp: peerFp, trusted, sender: parsed.info, files: new Map(), closed: false, pending: true, aborted: false };
+    sessions.set(s.id, s); touch(s);
     for (const f of parsed.files) s.files.set(f.id, { ...f, token: P.randomId(), status: 'offered', received: 0 });
     onPeerSeen({ ...parsed.info, address: ip });
     res.on('close', () => { if (s.pending && !res.writableFinished) { s.aborted = true; dropSession(s, 'offer-abandoned'); } });
@@ -97,7 +126,7 @@ function createReceiver(opts) {
     if (typeof onIncoming === 'function') {
       const offer = {
         sessionId: s.id,
-        from: { alias: parsed.info.alias, deviceModel: parsed.info.deviceModel, deviceType: parsed.info.deviceType, fingerprint: parsed.info.fingerprint, address: ip },
+        from: { alias: parsed.info.alias, deviceModel: parsed.info.deviceModel, deviceType: parsed.info.deviceType, fingerprint: parsed.info.fingerprint, address: ip, trusted },
         files: parsed.files.map((f) => ({ id: f.id, name: sanitizeFileName(f.fileName), size: f.size, type: f.fileType })),
         totalSize: total,
       };
@@ -126,9 +155,11 @@ function createReceiver(opts) {
     const q = (k) => url.searchParams.get(k);
     const sessionId = q('sessionId'), fileId = q('fileId'), token = q('token');
     if (!sessionId || !fileId || !token) return reply(res, 400, { message: 'Missing parameters' });
-    const s = session;
-    const f = s && !s.pending && s.id === sessionId ? s.files.get(fileId) : null;
-    if (!s || !f || !safeEq(token, f.token) || s.ip !== ip) return reply(res, 403, { message: 'Invalid token or IP address' });
+    const peerFp = requirePeer(req, res);
+    if (peerFp === undefined) return;
+    const s = sessions.get(sessionId);
+    const f = s && !s.pending ? s.files.get(fileId) : null;
+    if (!s || !f || !safeEq(token, f.token) || s.ip !== ip || (s.fp && s.fp !== peerFp)) return reply(res, 403, { message: 'Invalid token or IP address' });
     if (f.status !== 'accepted') return reply(res, 409, { message: 'Blocked by another session' });
     f.status = 'receiving'; touch(s);
 
@@ -160,6 +191,7 @@ function createReceiver(opts) {
     if (f.sha256 && hash.digest('hex') !== f.sha256) { f.status = 'accepted'; fs.unlinkSync(f.part); return reply(res, 422, { message: 'Checksum mismatch' }); }
     const finalPath = uniquePath(dir, f.fileName);
     fs.renameSync(f.part, finalPath);
+    try { await markFile(finalPath); } catch { /* best effort: the file is already saved */ }
     f.status = 'done'; f.finalPath = finalPath; f.out = null;
     reply(res, 200);
     onProgress({ direction: 'receive', sessionId: s.id, fileId: f.id, fileName: path.basename(finalPath), bytes: f.size, total: f.size, peer: s.sender.alias, done: true });
@@ -181,15 +213,19 @@ function createReceiver(opts) {
       if (req.method === 'POST' && p === `${P.API}/register`) {
         const info = P.parseInfo(await readJson(req, MB));
         if (!info) return reply(res, 400, { message: 'Invalid body' });
-        if (info.fingerprint !== getInfo().fingerprint) onPeerSeen({ ...info, address: ip });
+        const rfp = useHttp ? null : peerFingerprint(req);
+        // only list a peer that proves the fingerprint it claims (certificate presented and equal)
+        if (info.fingerprint !== getInfo().fingerprint && (useHttp || (rfp && normFp(rfp) === normFp(info.fingerprint)))) onPeerSeen({ ...info, address: ip });
         onEvent({ type: 'peer-registered', alias: info.alias, address: ip });
         return reply(res, 200, getInfo());
       }
       if (req.method === 'POST' && p === `${P.API}/prepare-upload`) return await handlePrepare(req, res, url, ip);
       if (req.method === 'POST' && p === `${P.API}/upload`) return await handleUpload(req, res, url, ip);
       if (req.method === 'POST' && p === `${P.API}/cancel`) {
-        const s = session;
-        if (!s || s.id !== url.searchParams.get('sessionId') || s.ip !== ip) return reply(res, 403, { message: 'Invalid session' });
+        const cfp = requirePeer(req, res);
+        if (cfp === undefined) return;
+        const s = sessions.get(url.searchParams.get('sessionId'));
+        if (!s || s.ip !== ip || (s.fp && s.fp !== cfp)) return reply(res, 403, { message: 'Invalid session' });
         dropSession(s, 'cancelled');
         return reply(res, 200);
       }
@@ -205,7 +241,7 @@ function createReceiver(opts) {
     if (addresses.some((a) => a === '0.0.0.0' || a === '::')) throw new Error('wildcard_bind_refused');
     let bound = port;
     for (const addr of addresses) {
-      const srv = useHttp ? http.createServer(route) : https.createServer({ key: identity.key, cert: identity.cert, minVersion: 'TLSv1.2' }, route);
+      const srv = useHttp ? http.createServer(route) : https.createServer({ key: identity.key, cert: identity.cert, minVersion: 'TLSv1.2', requestCert: true, rejectUnauthorized: false }, route);
       srv.requestTimeout = 0; srv.headersTimeout = 30000;
       await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(bound, addr, resolve); });
       if (bound === 0) bound = srv.address().port; // reuse the same port on the other addresses
@@ -215,11 +251,11 @@ function createReceiver(opts) {
   }
 
   function close() {
-    if (session) dropSession(session, 'closed');
+    for (const s of [...sessions.values()]) dropSession(s, 'closed');
     for (const s of servers.splice(0)) { s.closeAllConnections && s.closeAllConnections(); s.close(); }
   }
 
-  return { listen, close, get session() { return session; } };
+  return { listen, close, get session() { return [...sessions.values()].pop() || null; }, get sessionCount() { return sessions.size; } };
 }
 
 module.exports = { createReceiver };

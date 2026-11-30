@@ -57,6 +57,18 @@ n.on('peers' | 'progress' | 'received' | 'event', fn); n.stop();
 
 `identityDir` persists the certificate (key file mode 0600) so the fingerprint stays stable; otherwise the identity is new each run. Certificate subject is a random `Nearby xxxxxxxx`: no personal data.
 
+## Security defaults (receiver)
+
+| Rule | Behaviour |
+|---|---|
+| Mutual TLS | The server requests the sender's certificate. `prepare-upload`, `upload` and `cancel` without one: 403. |
+| Identity binding | The `fingerprint` the sender claims in its info must equal the SHA-256 of the certificate it presented, else 403. `register` only lists a peer that proves its fingerprint. A session token also only works with the certificate that opened the session. |
+| No plain HTTP | HTTP exists for tests only (`useHttp` and `allowInsecureHttp` both set); otherwise `start()` fails with `plain_http_refused`. There is no fallback to HTTP. |
+| PIN | On by default: `createNearby` makes a random 6-digit PIN (`n.pin`, rotate with `n.newPin()`) that unknown devices must give (401, then lockout after 5 wrong tries per address). `pin: false` turns it off, a string fixes it. Own paired devices (`n.trust(fingerprint)`, `trustedFingerprints`, `isTrusted`) skip the PIN. |
+| Sessions | One session per peer (409 for a second one), at most 4 in total (429), idle timeout `sessionIdleMs` (5 min). A host without the PIN cannot create a session, so it cannot block others. |
+| Accept each time | Unchanged: nothing is written until the owner accepts (`onIncoming`), `trusted` is passed in the offer so a UI may show "your device". |
+| Mark-of-the-Web | Every received file is marked as downloaded: Windows `Zone.Identifier` stream with `ZoneId=3`, macOS `com.apple.quarantine`. Failure to mark never loses the file. |
+
 ## UI
 
 `packages/nearby/ui/`: `nearby-ui.js` (drag-and-drop send page, device cards, type-an-address, incoming-file card with per-file checkboxes), `fake-backend.js`, `demo.html`. Hari Signature tokens.

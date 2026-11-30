@@ -17,17 +17,22 @@ const client = require('./client');
 const iface = require('./interfaces');
 const ts = require('./tailscale');
 const { sanitizeFileName, uniquePath } = require('./safe-name');
+const { markReceived } = require('./motw');
 
 const defaultDownloads = () => path.join(os.homedir(), 'Downloads', 'Nearby');
 
 function createNearby(options = {}) {
   const o = {
-    name: 'Nearby', downloadsDir: defaultDownloads, port: P.DEFAULT_PORT, pin: null,
+    name: 'Nearby', downloadsDir: defaultDownloads, port: P.DEFAULT_PORT, pin: undefined, // pin: undefined = random PIN for devices that are not trusted; false = off; string = fixed
     multicast: true, tailscale: true, taildropPollMs: 0, allowPublicProfile: false, includeLoopback: false,
     deviceType: 'desktop', deviceModel: os.platform(), ...options,
   };
   const ev = new EventEmitter();
   const identity = loadOrCreateIdentity(o.identityDir);
+  const newPin = () => String(require('node:crypto').randomInt(0, 1000000)).padStart(6, '0');
+  let pin = o.pin === false ? null : (typeof o.pin === 'string' && o.pin ? o.pin : newPin());
+  const trustedFps = new Set((o.trustedFingerprints || []).map((x) => String(x).toLowerCase()));
+  const isTrusted = (fp) => trustedFps.has(String(fp).toLowerCase()) || (typeof o.isTrusted === 'function' && !!o.isTrusted(fp));
   const peers = new Map(); // key -> peer
   let receiver = null; let discovery = null; let targets = []; let port = null; let started = false; let pollTimer = null;
   const ownInfo = () => P.makeInfo({ alias: String(o.name).slice(0, 64), fingerprint: identity.fingerprint, port, protocol: o.useHttp ? 'http' : 'https', deviceModel: o.deviceModel, deviceType: o.deviceType });
@@ -79,7 +84,7 @@ function createNearby(options = {}) {
       ? o.bindAddresses.map((a) => ({ name: 'custom', address: a, kind: iface.classify(a) || 'private' }))
       : iface.listBindTargets({ publicNames, includeLoopback: o.includeLoopback });
     receiver = createReceiver({
-      getInfo: ownInfo, identity, downloadsDir: dir, pin: o.pin, maxFileSize: o.maxFileSize, maxTotalSize: o.maxTotalSize, maxFiles: o.maxFiles,
+      getInfo: ownInfo, identity, downloadsDir: dir, pin, isTrusted, markFile: o.markFile, allowInsecureHttp: o.allowInsecureHttp, maxFileSize: o.maxFileSize, maxTotalSize: o.maxTotalSize, maxFiles: o.maxFiles,
       promptTimeoutMs: o.promptTimeoutMs, sessionIdleMs: o.sessionIdleMs, useHttp: o.useHttp,
       onIncoming: o.onIncoming, onProgress: (p) => { if (o.onProgress) o.onProgress(p); ev.emit('progress', p); },
       onReceived: (r) => { if (o.onReceived) o.onReceived(r); ev.emit('received', r); },
@@ -158,7 +163,7 @@ function createNearby(options = {}) {
     fs.mkdirSync(dir(), { recursive: true });
     names.forEach((n, i) => {
       const src = path.join(staging, n);
-      if (ok.includes(String(i))) { const dest = uniquePath(dir(), n); fs.renameSync(src, dest); saved.push(dest); } else fs.unlinkSync(src);
+      if (ok.includes(String(i))) { const dest = uniquePath(dir(), n); fs.renameSync(src, dest); markReceived(dest); saved.push(dest); } else fs.unlinkSync(src);
     });
     if (saved.length) { const r = { sessionId: 'taildrop', from: 'Tailscale', files: saved }; if (o.onReceived) o.onReceived(r); ev.emit('received', r); }
     return saved;
@@ -167,6 +172,9 @@ function createNearby(options = {}) {
   return {
     start, stop, status, listPeers, refreshPeers, addPeerByAddress, send, checkTaildrop,
     get fingerprint() { return identity.fingerprint; },
+    get pin() { return pin; }, // show this to the owner; unknown devices must type it
+    newPin() { if (pin !== null) pin = newPin(); return pin; },
+    trust(fp) { trustedFps.add(String(fp).toLowerCase()); }, // own paired device: may skip the PIN
     on: (n, f) => { ev.on(n, f); return () => ev.off(n, f); },
   };
 }

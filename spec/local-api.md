@@ -15,20 +15,22 @@ How apps on **one machine** talk to each other. PC Manager and HariAI each run o
 
 ## Discovery
 
-Each app writes, in its own data folder:
+Reconciled with the shared implementation, `packages/local-api-base` (`createLocalApi`). Each app writes **one discovery file** in a folder shared by all apps, and keeps its **token** in its own data folder:
 
-| OS | Folder |
+| What | Where |
 |---|---|
-| Windows | `%LOCALAPPDATA%\BuiltByHari\<app>\` |
-| macOS | `~/Library/Application Support/BuiltByHari/<app>/` |
-
-`<app>` is `pc-manager` or `hariai`. Files: `api.json` and `api.token`.
+| Discovery folder, Windows | `%LOCALAPPDATA%\HariApps\discovery\` |
+| Discovery folder, macOS | `~/Library/Application Support/HariApps/discovery/` |
+| Discovery folder, Linux | `$XDG_STATE_HOME/HariApps/discovery/` (default `~/.local/state`) |
+| Override | environment variable `HARI_APPS_DIR` (discovery is then `$HARI_APPS_DIR/discovery`); used by tests |
+| Discovery file | `<app>.json`, `<app>` lower case, letters, digits, `-` `_`, at most 64 characters, for example `pc-manager.json`, `hariai.json` |
+| Token file | `local-api.token` in the app's own data folder (64 hex characters + newline, owner-only permissions). The discovery file's `tokenPath` points to it |
 
 ```json
-{ "apiVersion": 1, "app": "pc-manager", "host": "127.0.0.1", "port": 53124, "tokenPath": "<folder>/api.token", "pid": 4242 }
+{ "app": "pc-manager", "appVersion": "0.2.0", "apiVersion": 1, "host": "127.0.0.1", "port": 53124, "tokenPath": "<app data folder>/local-api.token", "pid": 4242 }
 ```
 
-Written on start, deleted on clean shutdown. A reader checks that `pid` is alive before trusting a file. **Spec addition:** the prototype wrote `local-api.json` and `local-api.token` without an `app` field; readers may fall back to those names until the apps are updated.
+Written on start, deleted on clean shutdown. A reader checks that `pid` is alive before trusting a file (`findApp(name)` in the package does this). **Old names:** the earlier prototype wrote `local-api.json` and `local-api.token` without an `app` field, and an earlier draft of this spec said `api.json`. Readers may fall back to those names until the apps are updated; writers use only `<app>.json`.
 
 Each app works alone when the other is not installed: a missing discovery file means "not installed or not running", never an error shown to the user.
 

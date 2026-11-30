@@ -122,8 +122,13 @@ function validateActionLine(line) {
   if (!['cloud', 'local'].includes(o.brain)) return 'brain must be cloud or local';
   if (typeof o.dry_run !== 'boolean') return 'dry_run must be boolean';
   if (!ACTION_RESULTS.includes(o.result)) return 'result must be ok, error or denied';
-  const extra = Object.keys(o).filter((k) => !['time', 'action', 'target', 'brain', 'dry_run', 'result', 'undo'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['time', 'action', 'target', 'brain', 'dry_run', 'result', 'undo', 'undo_info'].includes(k));
   if (extra.length) return 'unknown field: ' + extra[0];
+  if ('undo_info' in o) {
+    const u = o.undo_info;
+    if (!u || typeof u !== 'object' || Array.isArray(u) || Object.keys(u).join() !== 'restored_to' || typeof u.restored_to !== 'string' || u.restored_to.length < 1 || u.restored_to.length > 500) return 'undo_info must be {restored_to: path}';
+    if (o.action !== 'undo_action' || o.result !== 'ok') return 'undo_info only on ok undo_action lines';
+  }
   return null;
 }
 
@@ -132,6 +137,7 @@ const HEAD = /^## (.+?)\s*$/;
 const ATTR = /^> status: (approved|pending|rejected) \| source: ([a-z-]+) \| updated: (\d{4}-\d{2}-\d{2})\s*$/;
 function parsePersona(text) {
   const sections = []; let cur = null; let title = null;
+  const builder = /^<!-- hariai-persona v\d+/m.test(String(text));
   for (const line of String(text).split(/\r?\n/)) {
     if (/^# /.test(line) && !title) { title = line.slice(2).trim(); continue; }
     const h = HEAD.exec(line);
@@ -143,7 +149,7 @@ function parsePersona(text) {
   }
   return {
     title,
-    sections: sections.map((s) => ({ name: s.name, status: s.status || 'pending', source: s.source, updated: s.updated, body: s.body.join('\n').trim() })),
+    sections: sections.map((s) => ({ name: s.name, status: s.status || (builder ? 'approved' : 'pending'), source: s.source, updated: s.updated, body: s.body.join('\n').trim() })),
   };
 }
 const promptSections = (p) => p.sections.filter((s) => s.status === 'approved').map((s) => s.name);

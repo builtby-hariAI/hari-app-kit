@@ -5,12 +5,80 @@
   "expected": {
     "title": "Persona",
     "sections": [
-      { "name": "Identity", "status": "approved", "source": "interview", "updated": "2026-11-30", "body": "The assistant is called Pip. It talks to its owner, Sam." },
-      { "name": "Voice and tone", "status": "approved", "source": "messages", "updated": "2026-11-30", "body": "Short sentences. Friendly, with a light roast when Sam is being silly." },
-      { "name": "Interests", "status": "pending", "source": "vault", "updated": "2026-11-30", "body": "Gardening, board games." },
-      { "name": "People", "status": "rejected", "source": "messages", "updated": "2026-11-30", "body": "Draft list of names, rejected by the owner." },
-      { "name": "Rules", "status": "pending", "source": null, "updated": null, "body": "Never speak while a game is running." }
+      {
+        "name": "Identity",
+        "status": "approved",
+        "source": "interview",
+        "updated": "2026-11-30",
+        "body": "The assistant is called Pip. It talks to its owner, Sam."
+      },
+      {
+        "name": "Voice and tone",
+        "status": "approved",
+        "source": "messages",
+        "updated": "2026-11-30",
+        "body": "Short sentences. Friendly, with a light roast when Sam is being silly."
+      },
+      {
+        "name": "Interests",
+        "status": "pending",
+        "source": "vault",
+        "updated": "2026-11-30",
+        "body": "Gardening, board games."
+      },
+      {
+        "name": "People",
+        "status": "rejected",
+        "source": "messages",
+        "updated": "2026-11-30",
+        "body": "Draft list of names, rejected by the owner."
+      },
+      {
+        "name": "Rules",
+        "status": "pending",
+        "source": null,
+        "updated": null,
+        "body": "Never speak while a game is running."
+      }
     ],
-    "prompt_sections": ["Identity", "Voice and tone"]
+    "prompt_sections": [
+      "Identity",
+      "Voice and tone"
+    ]
+  },
+  "builder_file": {
+    "note": "What the HariAI persona builder writes: a marker comment, only approved sections, no attribute lines. Made-up content.",
+    "text": "# Personality profile (private)\n<!-- hariai-persona v1; generated 2026-11-30; example -->\nBuilt from: interview\n\n## How I talk\nShort and friendly.\n\n## Facts\n- Likes tea (source: owner, date: 2026-11-30)\n\n## Do's and don'ts\n### Do\n- Keep answers short\n### Don't\n- Talk during games\n",
+    "expected": {
+      "title": "Personality profile (private)",
+      "sections": [
+        {
+          "name": "How I talk",
+          "status": "approved",
+          "source": null,
+          "updated": null,
+          "body": "Short and friendly."
+        },
+        {
+          "name": "Facts",
+          "status": "approved",
+          "source": null,
+          "updated": null,
+          "body": "- Likes tea (source: owner, date: 2026-11-30)"
+        },
+        {
+          "name": "Do's and don'ts",
+          "status": "approved",
+          "source": null,
+          "updated": null,
+          "body": "### Do\n- Keep answers short\n### Don't\n- Talk during games"
+        }
+      ],
+      "prompt_sections": [
+        "How I talk",
+        "Facts",
+        "Do's and don'ts"
+      ]
+    }
   }
 }

@@ -235,6 +235,19 @@ test('persona: sections parse, only approved sections reach the prompt', () => {
   const p = ref.parsePersona(f.text);
   assert.deepEqual(p, { title: f.expected.title, sections: f.expected.sections });
   assert.deepEqual(ref.promptSections(p), f.expected.prompt_sections);
+  const b = ref.parsePersona(f.builder_file.text);
+  assert.deepEqual(b, { title: f.builder_file.expected.title, sections: f.builder_file.expected.sections });
+  assert.deepEqual(ref.promptSections(b), f.builder_file.expected.prompt_sections);
+});
+
+test('home brain HTTP transport block is consistent', () => {
+  const h = fx('home-brain.json').http;
+  assert.equal(h.port, 47822);
+  for (const x of h.exchanges) {
+    if (x.response.body && x.response.body.error) assert.ok(h.error_names.includes(x.response.body.error), x.name);
+    for (const l of x.response.ndjson || []) { const o = JSON.parse(l); if (o.error) assert.ok(h.error_names.includes(o.error), x.name); }
+  }
+  assert.ok(Object.keys(h.name_map_to_session).every((k) => h.error_names.includes(k)));
 });
 
 test('no personal data in spec files (public repo): scan for obvious markers', () => {

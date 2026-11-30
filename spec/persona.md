@@ -1,7 +1,7 @@
 <!-- Built by Hari - MIT License -->
 # Persona / personality profile format (spec 1)
 
-How an assistant's personality is stored and used. Fixture: `fixtures/persona.json` (made-up content).
+How an assistant's personality is stored and used. Fixture: `fixtures/persona.json` (made-up content). Reconciled with the HariAI persona builder (feat/persona, `win/ai/persona/FORMAT.md`), which is the first writer of this file.
 
 ## Privacy rules
 
@@ -9,6 +9,37 @@ How an assistant's personality is stored and used. Fixture: `fixtures/persona.js
 - It is built **only with the owner's approval**: every section has a status, and only `approved` sections ever reach a prompt.
 - Sources the owner may offer: a notes vault (for example Obsidian), exported messages, data already on the Mac, memory and chats from an AI assistant, and a short interview. Each source is read only after the owner picks it, and the raw material is not stored, only the section text the owner approved.
 - The assistant's name is a setting (`aiName`, default "HariAI"), not part of the profile.
+
+## Where the file lives and its sidecar
+
+Written by the HariAI persona builder as **`personality.md`** (older drafts of this spec said `persona.md`; readers accept both, and every scan and `.gitignore` blocks both names):
+
+| OS | Folder |
+|---|---|
+| Windows | `%APPDATA%\HariAI\` |
+| macOS | `~/Library/Application Support/HariAI/` |
+| Linux | `$XDG_DATA_HOME/HariAI/` (default `~/.local/share/HariAI/`) |
+
+Next to it, `personality.meta.json` = `{"sync": false, "updated": "..."}` and a `.gitignore` listing both. The profile is synced **only** when `sync` is true (the owner ticked "sync this profile"); sync code must check it. File mode 0600, atomic write (temp file, then rename).
+
+## Builder output (what HariAI writes)
+
+```
+# Personality profile (private)
+<!-- hariai-persona v1; generated YYYY-MM-DD; ... -->
+Built from: notes vault, exported chat, interview
+
+## How I talk
+## What I care about
+## Facts
+## Do's and don'ts
+```
+
+- The builder writes **only sections the owner approved or edited**; rejected and pending drafts are never written (`save()` refuses while any is pending). So in a file that has the `<!-- hariai-persona v1` marker line, a section **without an attribute line counts as `approved`**. In a hand-made file without the marker, a missing attribute line still means `pending` (rule below).
+- `## Facts`: one memory.md line each, `- <fact> (source: local|owner, date: YYYY-MM-DD)` (see [memory-and-actions.md](memory-and-actions.md)). `owner` = interview answers or the owner's own edits; `local` = derived by a local model from notes or chats. Secret-looking lines are dropped.
+- `## Do's and don'ts` holds `### Do` and `### Don't` bullet lists. Those `###` lines are part of the body.
+- Sources the builder reads: a notes vault, WhatsApp, iMessage (CSV or HTML) and Discord exports, plain text, and a 15-question interview. Only the owner's own chat messages are used. Text is **redacted first** (emails, phone numbers, card numbers, addresses, IBANs become `[email]`, `[phone]`, `[card]`, `[address]`, `[iban]`), chunked, then summarised by a **local** model; a non-loopback or cloud summariser is refused unless the owner explicitly allows it.
+- Section names are free: the four above (builder) and the table below (hand-made) are both fine, unknown names are kept.
 
 ## File format
 
@@ -18,7 +49,7 @@ Markdown. One `# Persona` title, then `##` sections. Directly under each section
 > status: approved | source: interview | updated: 2026-11-30
 ```
 
-- `status`: `approved`, `pending` or `rejected`. A section with no attribute line is `pending`.
+- `status`: `approved`, `pending` or `rejected`. A section with no attribute line is `pending`, except in a builder file (marker line above), where it is `approved`.
 - `source`: lower-case word(s): `interview`, `vault`, `messages`, `claude-memory`, `mac-data`, `manual`.
 - `updated`: `YYYY-MM-DD`.
 - The text after the attribute line, up to the next `##`, is the section body. Plain Markdown, written in the third person or as instructions to the assistant.
