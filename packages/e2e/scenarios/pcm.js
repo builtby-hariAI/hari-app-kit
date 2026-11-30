@@ -5,7 +5,7 @@ const path = require('path');
 const theme = async (page) => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 module.exports = {
   name: 'pcm',
-  appDir: process.env.PCM_DIR || 'C:/Developer/Projects/_wt/pcm-shell',
+  appDir: process.env.PCM_DIR || 'G:/Developer/Projects/_wt/pcm-features',
   env: (ctx) => ({ PCM_USER_DATA: ctx.userData, PCM_SKIP_FIRSTRUN: '1' }),   // temp profile, no first-run/migrate prompts
   steps: [
     { expect: { role: 'button', name: 'Theme' }, label: 'home window rendered' },
