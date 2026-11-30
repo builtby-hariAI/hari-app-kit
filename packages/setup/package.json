@@ -1,6 +1,6 @@
 {
   "//": "Built by Hari - MIT License",
-  "name": "@hari/setup",
+  "name": "@builtbyhari/setup",
   "version": "0.1.0",
   "description": "Setup profile backend for apps Built by Hari: versioned profile, presets, validation, migration, decision engine, conflict detection, export/import, wizard state machine. Node built-ins only, local only.",
   "license": "MIT",
