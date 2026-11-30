@@ -63,3 +63,71 @@ test('device list merges tailscale peers', async () => {
   assert.ok(l.some((p) => p.alias === 'mac' && p.transports.includes('taildrop')));
   n.stop();
 });
+
+function dropExec(files, counter) {
+  return async (f, args) => {
+    if (args[0] === 'file' && args[1] === 'get') {
+      if (counter) counter.gets++;
+      for (const n of files) fs.writeFileSync(path.join(args[3], n), 'data:' + n);
+    }
+    return '';
+  };
+}
+
+test('Taildrop with NO onIncoming hook keeps every file (nothing deleted, nothing auto-saved) and asks', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-td0-'));
+  try {
+    const n = createNearby({ name: 'T', downloadsDir: d, exec: dropExec(['a.txt', 'b.txt']), tailscaleCandidates: ['tailscale'] });
+    const asked = [];
+    n.on('taildrop-pending', (e) => asked.push(e.files.map((f) => f.name)));
+    assert.deepEqual(await n.checkTaildrop(), []);
+    assert.deepEqual(asked, [['a.txt', 'b.txt']]);
+    const staging = path.join(d, '.taildrop-staging');
+    assert.deepEqual(fs.readdirSync(staging).sort(), ['a.txt', 'b.txt']); // still there
+    assert.deepEqual(n.pendingTaildrop().sort(), ['a.txt', 'b.txt']);
+    assert.deepEqual(await n.checkTaildrop(), []); // does not re-fetch or re-ask while pending
+    assert.equal(asked.length, 1);
+    const saved = await n.acceptTaildrop(['a.txt']);
+    assert.deepEqual(saved.map((p) => path.basename(p)), ['a.txt']);
+    assert.equal(fs.readFileSync(saved[0], 'utf8'), 'data:a.txt');
+    assert.deepEqual(n.discardTaildrop(), ['b.txt']);
+    assert.deepEqual(n.pendingTaildrop(), []);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('Taildrop: a hook that throws keeps the files', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-td1-'));
+  try {
+    const n = createNearby({ name: 'T', downloadsDir: d, exec: dropExec(['a.txt']), tailscaleCandidates: ['tailscale'], onIncoming: () => { throw new Error('ui crashed'); } });
+    assert.deepEqual(await n.checkTaildrop(), []);
+    assert.ok(fs.existsSync(path.join(d, '.taildrop-staging', 'a.txt')));
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('Taildrop polling is single-flight: overlapping polls do not re-prompt or re-fetch', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-td2-'));
+  try {
+    const counter = { gets: 0 }; let prompts = 0; let release;
+    const gate = new Promise((r) => { release = r; });
+    const n = createNearby({ name: 'T', downloadsDir: d, exec: dropExec(['a.txt'], counter), tailscaleCandidates: ['tailscale'], onIncoming: async (offer) => { prompts++; await gate; return offer.files.map((f) => f.id); } });
+    const first = n.checkTaildrop();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await n.checkTaildrop(), []); // re-entrant call returns at once
+    assert.deepEqual(await n.checkTaildrop(), []);
+    release();
+    const saved = await first;
+    assert.equal(prompts, 1); assert.equal(counter.gets, 1);
+    assert.equal(saved.length, 1);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('Taildrop save never overwrites an existing file of the same name', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nearby-td3-'));
+  try {
+    fs.writeFileSync(path.join(d, 'a.txt'), 'mine');
+    const n = createNearby({ name: 'T', downloadsDir: d, exec: dropExec(['a.txt']), tailscaleCandidates: ['tailscale'], onIncoming: () => true });
+    const saved = await n.checkTaildrop();
+    assert.equal(fs.readFileSync(path.join(d, 'a.txt'), 'utf8'), 'mine');
+    assert.equal(path.basename(saved[0]), 'a (2).txt');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

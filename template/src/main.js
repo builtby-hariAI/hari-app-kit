@@ -2,7 +2,7 @@
 'use strict';
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
-const { createUpdater } = require('@builtby-hari/updater');
+const { createUpdater, createUpdatesApi } = require('@builtbyhari/updater');
 const updateConfig = require('./update-config');
 const { createSettings } = require('./settings');
 
@@ -12,11 +12,13 @@ const ABOUT = Object.freeze({
   url: 'https://github.com/builtby-hariAI',
 });
 
-if (!app.requestSingleInstanceLock()) app.quit(); // one instance, one window
+const gotLock = app.requestSingleInstanceLock(); // one instance, one window
+if (!gotLock) app.quit();
 
 let win = null;
 let updater = null;
 let settings = null;
+let updatesApi = null; // wire to the UI package: ipc handlers for getState/check/setChannel
 
 function createWindow() {
   win = new BrowserWindow({
@@ -48,7 +50,8 @@ function wireIpc() {
     settings: settings.get(),
     about: ABOUT,
     updateReady: updater ? updater.getReadyVersion() : null,
-    channel: updater ? updater.getChannel() : 'latest',
+    channel: updater ? updater.getChannel() : 'stable', // same words as the UI: 'stable' | 'beta'
+    updates: updater ? updater.getState() : { state: 'idle', paused: false },
   }));
   ipcMain.handle('app:set-setting', (_e, key, value) => {
     const ok = settings.set(key, value);
@@ -57,6 +60,9 @@ function wireIpc() {
   });
   // Game Mode hook: an app with a real Game Mode calls this instead of a checkbox.
   ipcMain.handle('app:game-mode', (_e, on) => { if (updater) updater.setPaused(!!on); return !!on; });
+  ipcMain.handle('updates:get-state', () => (updatesApi ? updatesApi.getState() : { state: 'idle', paused: false }));
+  ipcMain.handle('updates:check', () => (updatesApi ? updatesApi.check() : undefined));
+  ipcMain.handle('updates:set-channel', (_e, c) => { if (updatesApi && (c === 'stable' || c === 'beta')) updatesApi.setChannel(c); });
   ipcMain.handle('app:open-about-link', () => shell.openExternal(ABOUT.url));
 }
 
@@ -70,10 +76,14 @@ function startUpdater() {
     logFile: path.join(userData, 'logs', 'updater.log'),
   });
   updater.on('update-ready', (info) => { if (win) win.webContents.send('update-ready', info); });
+  // The updater has a default 'error' listener (log + state 'error'), so this never throws. Listen too if you want to show it.
+  updater.on('error', (e) => console.warn('update problem:', e && e.message));
+  updater.onChange((s) => { if (win) win.webContents.send('update-state', s); }); // {state, version?, paused}
+  updatesApi = createUpdatesApi(updater); // the `api.updates` shape the UI package expects
   if (app.isPackaged) updater.start(); // check on launch and every 6 h; dev runs never update
 }
 
-app.whenReady().then(() => {
+if (gotLock) app.whenReady().then(() => {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   settings = createSettings(path.join(app.getPath('userData'), 'settings.json'));
   wireIpc();

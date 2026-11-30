@@ -1,6 +1,6 @@
 {
   "//": "Built by Hari - MIT License",
-  "name": "@hari/nearby",
+  "name": "@builtbyhari/nearby",
   "version": "0.1.0",
   "description": "Nearby share for apps Built by Hari: LocalSend protocol v2 (own implementation) plus a Taildrop adapter. Node built-ins only.",
   "license": "MIT",

@@ -39,6 +39,8 @@ function defaultFactory({ owner, repo }) {
  * Create an updater. Quiet by design: downloads in the background, announces
  * 'update-ready', installs on the next app launch, never interrupts the user.
  * Events: 'checking', 'update-available', 'up-to-date', 'update-ready' ({version}), 'error' (Error).
+ * 'error' always has a default listener (log + state 'error'), so it can never throw unhandled.
+ * State vocabulary (same as the UI): idle|checking|none|downloading|ready|paused|error. Channel: stable|beta.
  * @param {UpdaterOptions} [options]
  */
 function createUpdater(options = {}) {
@@ -62,6 +64,29 @@ function createUpdater(options = {}) {
   let timer = null;
   let readyVersion = null;
   let deferredCheck = false;
+  let recheck = false;         // a channel switch arrived while a check was running
+  let pendingAnnounced = null; // signed update announced while paused: download on resume
+  let state = 'idle';          // shared with the UI: idle|checking|none|downloading|ready|paused|error
+  let stateVersion = null;
+  const changeFns = new Set();
+
+  function setState(next, version) {
+    state = next;
+    if (version !== undefined) stateVersion = version;
+    const snap = getState();
+    for (const fn of [...changeFns]) { try { fn(snap); } catch (e) { log.warn('onChange listener threw', e); } }
+  }
+  /** UI-shaped snapshot: {state, version?, paused}. Shows 'paused' during Game Mode unless an update is ready. */
+  function getState() {
+    const shown = paused && state !== 'ready' ? 'paused' : state;
+    const o = { state: shown, paused };
+    if (stateVersion) o.version = stateVersion;
+    return o;
+  }
+
+  // Default 'error' listener: an 'error' event with no listener makes EventEmitter throw
+  // ERR_UNHANDLED_ERROR inside the host app. This one logs and moves the state to 'error'.
+  emitter.on('error', (e) => { log.error('updater error', e); setState('error'); });
 
   function applyChannel() {
     au.channel = beta ? 'beta' : 'latest';
@@ -74,7 +99,7 @@ function createUpdater(options = {}) {
   au.allowDowngrade = false;
   applyChannel();
 
-  au.on('checking-for-update', () => emitter.emit('checking'));
+  au.on('checking-for-update', () => { setState('checking'); emitter.emit('checking'); });
   au.on('update-available', async (i) => {
     if (!insecure) {
       const cur = options.currentVersion || (au.currentVersion && (au.currentVersion.version || String(au.currentVersion))) || null;
@@ -87,24 +112,32 @@ function createUpdater(options = {}) {
       }
     }
     log.info('update available', i && i.version);
+    setState('downloading', i && i.version);
     emitter.emit('update-available', { version: i && i.version });
-    if (!insecure && !paused) {
-      try { await au.downloadUpdate(); } catch (e) { log.error('download failed', e); emitter.emit('error', e); }
+    if (!insecure) {
+      if (paused) pendingAnnounced = i; else await downloadVerified();
     }
   });
-  au.on('update-not-available', () => emitter.emit('up-to-date'));
-  au.on('error', (e) => { log.error('updater error', e); emitter.emit('error', e); });
+  au.on('update-not-available', () => { setState('none'); emitter.emit('up-to-date'); });
+  au.on('error', (e) => emitter.emit('error', e));
   au.on('update-downloaded', (i) => {
     readyVersion = (i && i.version) || null;
+    setState('ready', readyVersion);
     log.info('update downloaded', readyVersion);
     emitter.emit('update-ready', { version: readyVersion });
   });
+
+  async function downloadVerified() {
+    pendingAnnounced = null;
+    try { await au.downloadUpdate(); } catch (e) { log.error('download failed', e); emitter.emit('error', e); }
+  }
 
   /** Check now (no-op while paused or already checking). Resolves to true if a check ran. */
   async function check() {
     if (paused) { deferredCheck = true; log.info('check skipped: paused'); return false; }
     if (checking) return false;
     checking = true;
+    setState('checking');
     try {
       await au.checkForUpdates();
       return true;
@@ -114,14 +147,15 @@ function createUpdater(options = {}) {
       return false;
     } finally {
       checking = false;
+      if (recheck) { recheck = false; check(); }
     }
   }
 
   /** Check on launch, then every `intervalMs`. */
   function start() {
     if (timer) return;
-    check();
-    timer = setInterval(check, intervalMs);
+    check().catch(() => {}); // check() never rejects; belt and braces
+    timer = setInterval(() => { check().catch(() => {}); }, intervalMs);
     if (timer.unref) timer.unref();
   }
 
@@ -135,7 +169,9 @@ function createUpdater(options = {}) {
     paused = !!value;
     au.autoInstallOnAppQuit = !paused;
     log.info('paused', paused);
+    if (!paused && pendingAnnounced) downloadVerified();
     if (!paused && deferredCheck) { deferredCheck = false; check(); }
+    setState(state); // re-announce so the UI leaves 'paused'
   }
 
   /** Opt in/out of Beta. Persists to settingsFile if given, then re-checks. */
@@ -146,8 +182,15 @@ function createUpdater(options = {}) {
       try { fs.writeFileSync(options.settingsFile, JSON.stringify({ beta })); } catch (e) { log.warn('settings not saved', e); }
     }
     log.info('channel', au.channel);
-    check();
+    if (checking) recheck = true; else check();
   }
+
+  /** UI vocabulary: 'stable' | 'beta'. Same as setBeta(value === 'beta'). */
+  function setChannel(value) { setBeta(value === 'beta'); }
+  /** UI vocabulary: 'stable' | 'beta' (electron-updater's own 'latest' stays internal). */
+  function getChannel() { return beta ? 'beta' : 'stable'; }
+  /** Subscribe to state changes; returns an unsubscribe function. */
+  function onChange(fn) { changeFns.add(fn); return () => changeFns.delete(fn); }
 
   /** Optional "Restart to update" button. Refused while paused. The normal path is the next launch. */
   function installNow() {
@@ -159,11 +202,25 @@ function createUpdater(options = {}) {
   return {
     on: emitter.on.bind(emitter),
     off: emitter.off.bind(emitter),
-    start, stop, check, setPaused, setBeta, installNow,
+    start, stop, check, setPaused, setBeta, setChannel, installNow, getState, onChange,
     isPaused: () => paused,
-    getChannel: () => au.channel,
+    getChannel,
     getReadyVersion: () => readyVersion,
   };
 }
 
-module.exports = { createUpdater, createFileLogger, SIX_HOURS, ...sig };
+/**
+ * Adapter: the `api.updates` shape the UI package expects (packages/ui/API.md), plus channel.
+ *   const updates = createUpdatesApi(updater); // getState(), check(), onChange(cb), getChannel(), setChannel('beta')
+ */
+function createUpdatesApi(updater) {
+  return {
+    getState: async () => updater.getState(),
+    check: async () => { await updater.check(); },
+    onChange: (cb) => updater.onChange(cb),
+    getChannel: () => updater.getChannel(),
+    setChannel: (c) => updater.setChannel(c),
+  };
+}
+
+module.exports = { createUpdatesApi,  createUpdater, createFileLogger, SIX_HOURS, ...sig };

@@ -189,8 +189,8 @@ function createReceiver(opts) {
     if (s.closed) { try { fs.unlinkSync(f.part); } catch { /* none */ } return reply(res, 409, { message: 'Blocked by another session' }); }
     if (received !== f.size) { f.status = 'accepted'; fs.unlinkSync(f.part); return reply(res, 400, { message: 'Size mismatch' }); }
     if (f.sha256 && hash.digest('hex') !== f.sha256) { f.status = 'accepted'; fs.unlinkSync(f.part); return reply(res, 422, { message: 'Checksum mismatch' }); }
-    const finalPath = uniquePath(dir, f.fileName);
-    fs.renameSync(f.part, finalPath);
+    const finalPath = uniquePath(dir, f.fileName); // atomically reserved (wx), never overwrites
+    try { fs.renameSync(f.part, finalPath); } catch (e) { try { fs.unlinkSync(finalPath); } catch { /* none */ } throw e; }
     try { await markFile(finalPath); } catch { /* best effort: the file is already saved */ }
     f.status = 'done'; f.finalPath = finalPath; f.out = null;
     reply(res, 200);

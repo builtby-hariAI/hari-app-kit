@@ -28,7 +28,7 @@ C:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target C:\Developer\
 Point `package.json` at the vendored copy, for example:
 
 ```json
-"dependencies": { "@builtby-hari/updater": "file:vendor/hari-app-kit/packages/updater" }
+"dependencies": { "@builtbyhari/updater": "file:vendor/hari-app-kit/packages/updater" }
 ```
 
 Browser code links the files directly, for example `vendor/hari-app-kit/packages/ui/theme/hari-signature.css`. The README table lists what each package does and how to call it.
