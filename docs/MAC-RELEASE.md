@@ -62,6 +62,10 @@ Either:   gh release edit vX.Y.Z --draft=false                         (whoever 
 
 If the Mac finishes first there is no draft to upload to; create it empty (`gh release create vX.Y.Z --draft --title vX.Y.Z --repo owner/name`) and let Windows upload with `gh release upload`. File names never collide (`*-mac.zip`, `*-mac.dmg`, `SHA256SUMS-mac.txt` versus the Windows `.exe`, `latest.yml`, `SHA256SUMS.txt`).
 
+## Licences (Sparkle)
+
+Sparkle's `LICENSE` is not one short MIT text: it also lists code bundled in Sparkle. Do not assume "the licence is in Sparkle.framework". `release-mac.sh` copies the full file into `Contents/Resources/Licenses/Sparkle-LICENSE.txt` (plus a `THIRD-PARTY-NOTICES.txt` from the repo root, if present) before signing, and stops if it cannot find it: set `SPARKLE_LICENSE` to the `LICENSE` file from the Sparkle package. The app's **About screen must embed the full text too** (or open that bundled file), not just name Sparkle. The script also runs `scripts/licence-check.js` as a gate when that file exists (TODO: it lands with `fix/kit-review`; until then it prints a notice and skips).
+
 ## The appcast tool
 
 `scripts/appcast/appcast.js` has no dependencies and is used by `release-mac.sh`, but works alone:
