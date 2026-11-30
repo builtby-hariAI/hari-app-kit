@@ -1,0 +1,157 @@
+HariAI live test, PC side: dry run on loopback (simulated Mac in-process). Recorded 2026-11-30 with: node pc-live.js --mode dry --dir <fresh dir>. Tailnet names/IPs redacted.
+
+HariAI live cross-device test, PC side. 2026-11-30T22:29:34.948Z  node v24.22.3  win32
+
+=== 0  Preflight ===
+  mode: dry   data dir (throw-away): G:\Developer\Projects\_wt\_livetest-data\dry-final
+  HariAI services from: G:\Developer\Projects\_wt\hariai-train1\win
+  This PC's Tailscale IP: 100.x.y.z  (this-pc, this-pc.tailnet.ts.net)
+  Online devices on your tailnet: mac-mini 100.x.y.z macOS
+  [PASS] the PC sync listener is bound to loopback only
+  [PASS] role is satellite (connected device)
+  [PASS] data dir holds only throw-away data
+  PC listener: 127.0.0.1:64708   (tell the Mac this address for the stats step)
+  Mac hub: 127.0.0.1:47821
+
+=== 1  Pair with the 6-digit commit-reveal flow (both screens) ===
+  Mac shows 6 digits. This PC asks you to type them; this PC then shows its own 6 digits; type those on the Mac.
+
+  MAC > Settings > Devices > on. Press "Show a pairing code on this device". Leave the 6 digits on screen. Pairing lasts 2 minutes.
+  (dry run: the simulated Mac did this)
+
+  *** This PC shows: 922 617   -> type this on the Mac ***
+  [PASS] PC pairing finished
+  [PASS] exactly one paired device, recorded as hub
+  [PASS] the Mac and PC digits were identical
+
+  LOOK > Mac lists this PC as a Satellite device   [where: Mac: Settings > Devices > device row]
+  [CONFIRMED] Mac lists this PC as a Satellite device -> dry run: auto
+
+  LOOK > Mac pairing code disappeared and the window closed (one attempt per window)   [where: Mac: Settings > Devices]
+  [CONFIRMED] Mac pairing code disappeared and the window closed (one attempt per window) -> dry run: auto
+
+=== 2  Memory and notes sync both ways ===
+
+  MAC > In the Mac app (throw-away data): add the memory line  "LIVETEST mac fact: the Mac mini likes oat milk"  to memory.md and create the note  from-mac.md  with the text  LIVETEST note written on the Mac.
+  (dry run: the simulated Mac did this)
+  [pc] syncing with the Mac ...
+  [PASS] sync ran without error
+  [PASS] PC received the Mac fact
+  [PASS] PC received the Mac note
+  [PASS] PC kept its own fact and note
+
+  MAC > Press "Sync" on the PC row (or wait; the PC already pushed its data in the same session).
+  (dry run: the simulated Mac did this)
+  [PASS] Mac (sim) received the PC fact
+  [PASS] Mac (sim) received the PC notes
+
+  LOOK > Mac memory.md shows the teal fact and the notes folder has from-pc.md, shared.md, delete-me.md   [where: Mac: <data dir>/memory.md and <data dir>/notes/ (open in Finder or: cat / ls)]
+  [CONFIRMED] Mac memory.md shows the teal fact and the notes folder has from-pc.md, shared.md, delete-me.md -> dry run: auto
+
+=== 3  Conflict: the same note edited on both devices before a sync ===
+
+  MAC > WITHOUT syncing first: edit the note shared.md on the Mac and replace its text with  LIVETEST shared v2 edited on the MAC
+  (dry run: the simulated Mac did this)
+  [PASS] sync ran without error
+  [PASS] the losing version was kept as "shared (conflict ...).md" on the PC
+  [PASS] between them both edits survive (nothing lost)
+  [PASS] the conflict copy exists on the Mac (sim) too
+
+  LOOK > Mac notes folder has shared.md AND a "shared (conflict ...)" copy, with both texts present between them   [where: Mac: <data dir>/notes/]
+  [CONFIRMED] Mac notes folder has shared.md AND a "shared (conflict ...)" copy, with both texts present between them -> dry run: auto
+
+=== 4  Deletes travel both ways (tombstones, items go to Trash) ===
+  [PASS] PC deleted the note and the fact through the sync service
+  [PASS] the deleted note is in the PC Trash list
+
+  MAC > Create the note  mac-delete.md  (text: LIVETEST delete from the Mac side)  then press Sync on the PC row.  (Wait: do NOT delete it yet.)
+  (dry run: the simulated Mac did this)
+  [PASS] PC has mac-delete.md now
+
+  MAC > Now DELETE mac-delete.md on the Mac (move it to the Trash in Finder), then press Sync on the PC row so the Mac announces the delete.
+  (dry run: the simulated Mac did this)
+  [PASS] the PC delete reached the Mac: delete-me.md gone there
+  [PASS] the Mac delete reached the PC: mac-delete.md gone here
+  [PASS] the deleted fact is gone on the Mac
+  [PASS] the note did not come back after the second sync (no resurrection)
+
+  LOOK > Mac: delete-me.md is gone from notes/ and sits in the Mac Trash (sync trash folder); "fact to delete later" is gone from memory.md   [where: Mac: <data dir>/notes/, <data dir>/sync/trash/, Finder Trash]
+  [CONFIRMED] Mac: delete-me.md is gone from notes/ and sits in the Mac Trash (sync trash folder); "fact to delete later" is gone from memory.md -> dry run: auto
+
+=== 5  Home-brain chat from this PC, streamed from the Mac (Claude via claude -p) ===
+
+  MAC > Make sure the Mac is signed in to Claude Code (`claude` once in Terminal) and HariAI shows the hub as serving. Nothing else to do; the PC asks now.
+[sim-mac] Paris is the capital of France.
+  [PASS] the hub answered
+  [PASS] the answer arrived as a stream (more than one piece)
+  [PASS] the answer is about Paris
+  first piece after 75 ms, 7 pieces, 611 ms total
+
+  LOOK > Mac: Activity Monitor / Terminal shows a `claude -p` process ran for this request; no Ollama process was involved   [where: Mac: `ps aux | grep -i "claude\|ollama"` right after the answer]
+  [CONFIRMED] Mac: Activity Monitor / Terminal shows a `claude -p` process ran for this request; no Ollama process was involved -> dry run: auto
+
+  LOOK > Mac: the prompt text is NOT written to actions.log   [where: Mac: <data dir>/actions.log]
+  [CONFIRMED] Mac: the prompt text is NOT written to actions.log -> dry run: auto
+
+=== 6  PC stats feed visible on the Mac (StatsFeed store) ===
+  The PC listener for the Mac to subscribe to:  127.0.0.1:64708
+  [pc] stats subscription from mac-sim (live)
+  [pc] sent stats #1: cpu 23% 45C, gpu 21%, ram 11.2/32 GB, game_mode false
+  [pc] sent stats #2: cpu 41% 50C, gpu 30%, ram 11.2/32 GB, game_mode false
+  [PASS] the simulated hub subscribed and received stats-r + snapshots
+  [PASS] the PC sent stats snapshots to the subscriber
+  [PASS] snapshots are at least ~5 s apart (live rate limit)
+  [PASS] snapshots carry stats only (no process names, window titles or game name)
+
+  LOOK > Mac StatsFeed store: the PC device row says link "live" with CPU / GPU / RAM numbers matching the [pc] lines above, within one snapshot   [where: Mac: the dock line or the debug print of PeerStatsStore.device(<pc id>)]
+  [CONFIRMED] Mac StatsFeed store: the PC device row says link "live" with CPU / GPU / RAM numbers matching the [pc] lines above, within one snapshot -> dry run: auto
+
+=== 7  Game Mode on this PC pauses only the local AI ===
+  [PASS] before Game Mode: local AI answers
+  [pc] stats subscription ended (unsub)
+  [PASS] PC Manager link reports Game Mode on
+  [PASS] Game Mode on: the PC LOCAL AI is paused
+  [PASS] Game Mode on: asking the Mac (Claude) still works, it does not use this GPU
+  [PASS] the PC tells the hub it is in Game Mode (caps)
+
+  LOOK > Mac: the PC row shows Game Mode on / "gaming" in the stats line (if the stats subscription from step 6 is still running); the Mac itself keeps answering   [where: Mac: dock / StatsFeed store field gameMode]
+  [CONFIRMED] Mac: the PC row shows Game Mode on / "gaming" in the stats line (if the stats subscription from step 6 is still running); the Mac itself keeps answering -> dry run: auto
+  [PASS] Game Mode off again: local AI answers
+
+=== 8  A rogue device is refused ===
+  [PASS] (a) pairing with no open pairing window is refused
+  [PASS] (b) a sync session from an unpaired identity is refused
+  [PASS] (c) the same attempt against this PC listener is refused
+  [PASS] the rogue received no memory and no notes
+  [PASS] this PC still has exactly one paired device (the Mac)
+  note: the rogue is a second identity run from THIS PC (same tailnet address). A device with a different Tailscale node behaves the same, because trust is the pair key, not the network.
+
+  LOOK > Mac: the device list is unchanged (only this PC), no new pairing prompt appeared, memory.md and notes are unchanged   [where: Mac: Settings > Devices]
+  [CONFIRMED] Mac: the device list is unchanged (only this PC), no new pairing prompt appeared, memory.md and notes are unchanged -> dry run: auto
+
+=== 9  Unpair: the PC cache is wiped to the Trash (never permanently deleted) ===
+  [PASS] before: the PC has cached memory and notes
+
+  MAC > On the Mac press "Unpair" on the PC row (the PC is the Satellite). The wipe notice is delivered the next time the PC contacts the Mac.
+
+  [pc] mac-sim asks to wipe this PC's cached memory and notes (they go to the Trash).
+  (dry run: the simulated Mac did this)
+  [PASS] the PC memory.md and notes are no longer in the data folder
+  [PASS] the wiped files were parked, not deleted (dry run: <sync>/trash/wipe)
+  [PASS] this PC no longer lists the Mac as a paired device
+
+  LOOK > Mac: the PC row is gone from the device list   [where: Mac: Settings > Devices]
+  [CONFIRMED] Mac: the PC row is gone from the device list -> dry run: auto
+
+=== 10  Tailscale off means no listener ===
+  [PASS] with Tailscale unavailable the listener refuses to start (no fallback)
+  [PASS] nothing was bound by that attempt
+  [PASS] nothing listens on 127.0.0.1:64708 any more
+
+  LOOK > Mac (not simulated): `lsof -iTCP:47821 -sTCP:LISTEN` is empty with Tailscale quit   [where: Mac Terminal]
+  [CONFIRMED] Mac (not simulated): `lsof -iTCP:47821 -sTCP:LISTEN` is empty with Tailscale quit -> dry run: auto
+
+=== Summary ===
+  PASS 48   FAIL 0   CONFIRMED 12   NOT-CONFIRMED 0   SKIP 0   (7.8 s)
+  binds made by this script: ["127.0.0.1:64703","127.0.0.1:64707","127.0.0.1:64708"]   refused by the guard: []
+  results: G:\Developer\Projects\_wt\_livetest-data\dry-final\live-results.json
