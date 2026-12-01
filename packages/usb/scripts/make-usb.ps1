@@ -1,5 +1,5 @@
 # Built by Hari - MIT License
-# Builds the Hari Apps USB stick. ADDITIVE ONLY: creates <Target>\Hari Apps\ and one file at the root ("Install Hari Apps.cmd").
+# Builds the Hari Apps USB stick. ADDITIVE ONLY: creates <Target>\Hari Apps\ and two files at the root ("Install Hari Apps.cmd", "INSTALL-WITH-AI.md").
 # It never deletes, renames or edits anything else on the stick.
 #   scripts\make-usb.ps1 -Target D:\ -DryRun     show the planned tree, write nothing
 #   scripts\make-usb.ps1 -Target D:\             write it
@@ -13,6 +13,7 @@ param(
     [string]$HariAiGuides = '',
     [string]$IconFile = '',
     [switch]$IncludePortable,
+    [switch]$IncludeHariBuild,   # also copy HariAI-Hari-Setup-<ver>.exe (Hari's own flavour) into Windows\ ; NOT for a friend's stick, and the launcher never installs it
     [switch]$AllowUnsigned,   # development only: allow a build without a verified .sig (the launcher will still refuse it)
     [int]$HeadroomMB = 50
 )
@@ -45,8 +46,10 @@ $apps = @(
     @{ id = 'pc-manager'; name = 'PC Manager'; uninstallName = 'PC Manager'; exe = 'PC Manager.exe'; repo = 'builtby-hariAI/PC-Manager'
        build = (Find-Build @($PcmDist) '^PC-Manager-Setup-(.+)\.exe$'); optional = $false; signature = $null }
     @{ id = 'hariai'; name = 'HariAI'; uninstallName = 'HariAI'; exe = 'HariAI.exe'; repo = 'builtby-hariAI/HariAI'
-       build = (Find-Build $HariAiDist '^HariAI-Setup-(.+)\.exe$'); optional = $true; signature = $null }
+       build = (Find-Build $HariAiDist '^HariAI-Setup-(\d.*)\.exe$'); optional = $true; signature = $null }   # the friend build; HariAI-Hari-Setup-* never matches
 )
+$hariBuild = $null
+if ($IncludeHariBuild) { $hariBuild = Find-Build $HariAiDist '^HariAI-Hari-Setup-(\d.*)\.exe$' }
 
 # ---- plan: list of (source, relative destination) ----
 $copies = New-Object System.Collections.ArrayList
@@ -71,6 +74,7 @@ foreach ($a in $apps) {
         foreach ($pt in Get-ChildItem -LiteralPath $b.Dir -File -Filter '*-portable.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [regex]::Escape($b.Version) }) { Add-Copy $pt.FullName ('Windows\' + $pt.Name) }
     }
 }
+if ($hariBuild) { Add-Copy $hariBuild.File.FullName ('Windows\' + $hariBuild.File.Name) }
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $usbDir 'launcher') -File -Filter '*.ps1') { Add-Copy $f.FullName ('Launcher\' + $f.Name) }
 if ($IconFile -and (Test-Path -LiteralPath $IconFile)) { Add-Copy $IconFile 'hari-apps.ico' }
 
@@ -143,14 +147,24 @@ foreach ($g in @(@{ name = 'PC Manager'; dir = $PcmGuides; sub = 'PC-Manager' },
 $rootCmd = @'
 @echo off
 rem Built by Hari - MIT License
-rem One double-click: opens the Hari Apps installer from this stick. Everything real lives in "Hari Apps\".
+rem Double-click: opens the Hari Apps installer window. With arguments (/quiet, /only pcm|hariai): no window, waits, exit code = result.
 if not exist "%~dp0Hari Apps\Launcher\Launcher.ps1" (
   echo Hari Apps folder not found next to this file.
-  pause
-  exit /b 1
+  if "%~1"=="" pause
+  exit /b 4
 )
-start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1"
+if "%~1"=="" (
+  start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1"
+  exit /b 0
+)
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0Hari Apps\Launcher\Launcher.ps1" %*
+exit /b %ERRORLEVEL%
 '@ -replace "`r?`n", "`r`n"
+# the AI-agent instructions at the stick root (same rule as the .cmd: create, or already identical; one of ours is refreshed)
+$aiDocName = 'INSTALL-WITH-AI.md'
+$aiDocSrc = Join-Path $usbDir $aiDocName
+$aiDoc = $null
+if (Test-Path -LiteralPath $aiDocSrc) { $aiDoc = ([IO.File]::ReadAllText($aiDocSrc) -replace "`r?`n", "`r`n") }
 $macReadme = "Built by Hari - MIT License`r`n`r`nMac builds (.dmg) will be copied here from the Mac mini later.`r`nFor now use the Windows installer on a Windows PC, or download the Mac app from the GitHub Releases page.`r`n"
 $desktopIni = "[.ShellClassInfo]`r`nIconResource=hari-apps.ico,0`r`nInfoTip=Hari Apps: install and update`r`n"
 
@@ -182,16 +196,33 @@ $rootCmdPath = Join-Path $targetRoot $rootCmdName
 $rootCmdState = 'create'
 if (Test-Path -LiteralPath $rootCmdPath) {
     if ((Get-Content -LiteralPath $rootCmdPath -Raw) -eq $rootCmd) { $rootCmdState = 'already there (identical)' }
+    elseif ((Get-Content -LiteralPath $rootCmdPath -Raw) -match 'Hari Apps\\Launcher\\Launcher\.ps1') { $rootCmdState = 'refresh (an older copy of ours)' }
     else { throw "$rootCmdPath already exists with different content; refusing to overwrite it" }
+}
+
+$aiDocPath = Join-Path $targetRoot $aiDocName
+$aiDocState = 'skip (INSTALL-WITH-AI.md not found in the package)'
+if ($aiDoc) {
+    $aiDocState = 'create'
+    if (Test-Path -LiteralPath $aiDocPath) {
+        $cur = [IO.File]::ReadAllText($aiDocPath)
+        if ($cur -eq $aiDoc) { $aiDocState = 'already there (identical)' }
+        elseif ($cur -match 'hari-apps-install-with-ai') { $aiDocState = 'refresh (an older copy of ours)' }
+        else { throw "$aiDocPath already exists and is not ours; refusing to overwrite it" }
+    }
 }
 
 # ---- show the tree ----
 ''
 'Planned tree (additive only; nothing existing is touched):'
 "  $rootCmdName   [$rootCmdState]"
+"  $aiDocName   [$aiDocState]"
 "  $folderName\"
 $all = @($copies | ForEach-Object { $_.Rel }) + @($guideFiles | ForEach-Object { $_.Rel }) + 'manifest.json', 'Windows\SHA256SUMS.txt', 'Mac\README.txt', 'desktop.ini'
 $all | Sort-Object | ForEach-Object { '    ' + $_ }
+if ($IncludeHariBuild -and -not $hariBuild) { '  (note) -IncludeHariBuild given but no HariAI-Hari-Setup-<ver>.exe found' }
+elseif ($hariBuild) { "  (note) Hari's own HariAI build $($hariBuild.File.Name) is included in Windows\ (the launcher does not install it)" }
+elseif (@($HariAiDist | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Filter 'HariAI-Hari-Setup-*.exe' -ErrorAction SilentlyContinue }).Count) { '  (note) HariAI-Hari-Setup-* found and left OFF the stick (pass -IncludeHariBuild to copy it)' }
 foreach ($a in $apps) { if (-not $a.build) { "  (note) no $($a.name) installer found yet: it is listed as 'not on this stick yet'" } }
 if ($DryRun) { ''; 'DRY RUN: nothing was written.'; return }
 
@@ -216,6 +247,7 @@ if (Test-Path -LiteralPath (Join-Path $home_ 'hari-apps.ico')) {
     Save-Text (Join-Path $home_ 'desktop.ini') $desktopIni
     try { & attrib.exe +s +h (Join-Path $home_ 'desktop.ini') | Out-Null; & attrib.exe +s $home_ | Out-Null } catch { }
 }
-if ($rootCmdState -eq 'create') { Save-Text $rootCmdPath $rootCmd }
+if ($rootCmdState -ne 'already there (identical)') { Save-Text $rootCmdPath $rootCmd }
+if ($aiDoc -and $aiDocState -ne 'already there (identical)') { Save-Text $aiDocPath $aiDoc }
 ''
 "Written to $home_ . Double-click '$rootCmdName' at the root of the stick."

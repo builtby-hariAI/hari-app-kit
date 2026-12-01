@@ -16,3 +16,30 @@ scripts. So:
 
 The root `.cmd` starts Windows PowerShell by its full path
 (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`), so a `powershell.exe` placed next to it is never run.
+
+## Install with a local AI agent (quiet mode)
+
+`Install Hari Apps.cmd /quiet` (or `Launcher.ps1 -Quiet`) installs PC Manager and HariAI with no window and no prompts, so a
+local AI agent can do it. `INSTALL-WITH-AI.md` is copied to the stick root by `make-usb.ps1`; it tells the agent what to run and what
+never to do. The human only says: "Follow INSTALL-WITH-AI.md on this USB stick."
+
+```
+"E:\Install Hari Apps.cmd" /quiet                 both apps
+"E:\Install Hari Apps.cmd" /quiet /only pcm       just PC Manager (or /only hariai)
+```
+
+- Per-user, no admin. Uses only what is on the stick; it never touches the network and never launches the apps.
+- Every installer is verified (SHA-256 and the Ed25519 signature) BEFORE anything runs. One mismatch means nothing is installed.
+  `-AllowUnsigned` is rejected in quiet mode.
+- Apps already at the same or a newer version are skipped (never a downgrade). Running it twice is safe.
+- Output is one line per app plus `RESULT: OK (exit 0)` and the log path. The log is `Hari Apps install log.txt` at the stick root
+  (or `%LOCALAPPDATA%\HariApps\quiet-install.log` if the stick is read-only).
+- Exit codes: 0 ok, 1 an installer failed, 2 verification refused, 3 bad arguments, 4 stick problem or app not on the stick,
+  5 another install is running.
+- With no arguments the normal window opens, unchanged.
+
+## Which HariAI goes on the stick
+
+`make-usb.ps1` copies the friend build (`HariAI-Setup-<ver>.exe`). Hari's own flavour (`HariAI-Hari-Setup-<ver>.exe`) is ignored unless you
+pass `-IncludeHariBuild`; even then it is only copied into `Windows\`, and the launcher never installs it. Re-running `make-usb.ps1` on an
+existing stick refreshes the root `.cmd` and `INSTALL-WITH-AI.md` only when they are older copies of ours; anything else at the root is left alone.

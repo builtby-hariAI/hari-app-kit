@@ -4,20 +4,42 @@
 #   -NoGui    : same plan without a window (use with -DryRun, or to install unattended)
 #   -WithHariAI : also select HariAI in -NoGui mode (off by default)
 #   -Offline  : skip the optional GitHub check
+#   -Quiet (or /quiet): no window, no prompts, stick only (never the network). Installs PC Manager + HariAI per user, verifies
+#                every signature (refuses and exits non-zero on any mismatch), skips apps already current, prints one line per
+#                app, writes a short log. Exit: 0 ok, 1 failed, 2 refused, 3 bad args, 4 stick problem, 5 another install running.
+#   -Only pcm|hariai (or /only pcm): with quiet mode, install just that app.
 # Test hook: HARI_APPS_FAKE_UNINSTALL=<json file> replaces the registry reader.
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$StickRoot = (Split-Path -Parent $PSScriptRoot),
     [switch]$DryRun, [switch]$NoGui, [switch]$WithHariAI, [switch]$Offline, [switch]$AllowUnsigned,
-    [string]$LogPath
+    [string]$LogPath,
+    [switch]$Quiet, [string]$Only = '',
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()   # cmd-style: /quiet, /only pcm
 )
 $ErrorActionPreference = 'Stop'
+$requestedLog = $LogPath   # Core is dot-sourced and has its own $script:LogPath, which would overwrite this parameter
 . (Join-Path $PSScriptRoot 'HariApps.Core.ps1')
-if ($LogPath) { Set-HariLogPath $LogPath }
+if ($requestedLog) { Set-HariLogPath $requestedLog }
 
 $entries = { Get-UninstallEntries }
 if ($env:HARI_APPS_FAKE_UNINSTALL -and (Test-Path -LiteralPath $env:HARI_APPS_FAKE_UNINSTALL)) {
     $fake = @(Get-Content -LiteralPath $env:HARI_APPS_FAKE_UNINSTALL -Raw | ConvertFrom-Json)
     $entries = { $fake }.GetNewClosure()
+}
+
+# ---------------- quiet mode: no window, no prompts ----------------
+$qo = Get-HariQuietOptions -Quiet:$Quiet -Only $Only -Rest $Rest
+if ($qo.Error) { Write-Output "RESULT: FAILED (exit 3) - $($qo.Error)"; exit 3 }
+if ($qo.Quiet) {
+    if ($AllowUnsigned) { Write-Output 'RESULT: FAILED (exit 3) - -AllowUnsigned is not allowed in quiet mode; signatures are always checked'; exit 3 }
+    $LogPath = $(if ($requestedLog) { $requestedLog } else { Resolve-HariQuietLogPath $StickRoot })
+    Set-HariLogPath $LogPath
+    Write-HariLog ('--- quiet install, apps: ' + $(if ($qo.Only.Count) { $qo.Only -join ', ' } else { 'all' }))
+    $q = Invoke-HariQuiet -StickRoot $StickRoot -Only $qo.Only -Entries $entries
+    foreach ($ln in $q.Lines) { Write-Output $ln }
+    Write-Output "Log: $LogPath"
+    exit $q.ExitCode
 }
 
 function Start-InstalledApp($action) {

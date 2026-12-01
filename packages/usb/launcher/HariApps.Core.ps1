@@ -483,3 +483,98 @@ function Test-SignedRelease {
     if ($txt -notmatch [regex]::Escape($b64)) { return [pscustomobject]@{ Ok = $false; Reason = 'installer sha512 is not in the signed manifest' } }
     [pscustomobject]@{ Ok = $true; Reason = '' }
 }
+
+# ---------- quiet (non-interactive) mode, for scripts and local AI agents ----------
+# Exit codes: 0 ok (installed or already current) | 1 an installer failed | 2 verification REFUSED (hash/signature) |
+#             3 bad arguments | 4 stick problem (no manifest, or the app is not on the stick) | 5 another install is running
+$script:HariQuietAliases = @{ 'pcm' = 'pc-manager'; 'pc-manager' = 'pc-manager'; 'hariai' = 'hariai' }
+
+# Parses `/quiet` and `/only pcm|hariai[,..]` (also -quiet, --quiet, /only:pcm, /only=pcm) plus the -Quiet / -Only parameters.
+# Returns Quiet (bool), Only (app ids, empty = all) and Error (empty when fine). /only alone implies quiet.
+function Get-HariQuietOptions {
+    param([switch]$Quiet, [string]$Only = '', [string[]]$Rest = @())
+    $q = [bool]$Quiet; $names = New-Object System.Collections.ArrayList; $err = ''
+    if ($Only) { foreach ($n in $Only.Split(',')) { if ($n.Trim()) { [void]$names.Add($n.Trim()) } } }
+    $tokens = @($Rest | Where-Object { $_ -ne $null -and "$_" -ne '' })
+    for ($i = 0; $i -lt $tokens.Count; $i++) {
+        $t = [string]$tokens[$i]
+        $m = [regex]::Match($t, '^(?:/|--?)(quiet|q|only)(?:[:=](.*))?$', 'IgnoreCase')
+        if (-not $m.Success) { $err = "unknown argument '$t' (use /quiet and optionally /only pcm|hariai)"; break }
+        if ($m.Groups[1].Value -in 'quiet', 'q') { if ($m.Groups[2].Success -and $m.Groups[2].Value) { $err = "'$t' takes no value"; break }; $q = $true; continue }
+        $val = ''
+        if ($m.Groups[2].Success) { $val = $m.Groups[2].Value }
+        elseif ($i + 1 -lt $tokens.Count) { $i++; $val = [string]$tokens[$i] }
+        if (-not $val) { $err = '/only needs a value: pcm or hariai'; break }
+        foreach ($n in $val.Split(',')) { if ($n.Trim()) { [void]$names.Add($n.Trim()) } }
+    }
+    $ids = New-Object System.Collections.ArrayList
+    if (-not $err) {
+        foreach ($n in $names) {
+            $id = $script:HariQuietAliases[$n.ToLowerInvariant()]
+            if (-not $id) { $err = "unknown app '$n' for /only (use pcm or hariai)"; break }
+            if ($ids -notcontains $id) { [void]$ids.Add($id) }
+        }
+    }
+    if ($names.Count -gt 0) { $q = $true }
+    [pscustomobject]@{ Quiet = $q; Only = @($ids); Error = $err }
+}
+
+# One short log per quiet run: next to the stick root when that is writable, else %LOCALAPPDATA%\HariApps.
+function Resolve-HariQuietLogPath([string]$StickRoot, [string]$Fallback = (Join-Path $env:LOCALAPPDATA 'HariApps\quiet-install.log')) {
+    $p = Join-Path (Split-Path -Parent $StickRoot) 'Hari Apps install log.txt'
+    try { Set-Content -LiteralPath $p -Value '' -Encoding UTF8 -ErrorAction Stop; return $p } catch { }
+    $d = Split-Path -Parent $Fallback
+    try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }; Set-Content -LiteralPath $Fallback -Value '' -Encoding UTF8 } catch { }
+    $Fallback
+}
+
+# Installs what is on the stick, no prompts, no windows, stick only (never the network). Every installer is verified
+# (sha256 + Ed25519 signature) BEFORE anything runs; one failed check means nothing at all is installed.
+function Invoke-HariQuiet {
+    param([Parameter(Mandatory)][string]$StickRoot, [string[]]$Only = @(), [scriptblock]$Entries = { Get-UninstallEntries },
+          [switch]$AllowUnsigned, [scriptblock]$Runner, [string]$LockName = 'LocalHariAppsUsbInstall')
+    $lines = New-Object System.Collections.ArrayList; $codes = New-Object System.Collections.ArrayList
+    $say = { param($t) [void]$lines.Add($t); Write-HariLog $t }
+    try { $state = Get-HariAppsState -StickRoot $StickRoot -Entries $Entries }
+    catch { & $say "RESULT: FAILED (exit 4) - $($_.Exception.Message)"; return [pscustomobject]@{ ExitCode = 4; Lines = @($lines); Results = @() } }
+    $ids = @($Only); if ($ids.Count -eq 0) { $ids = @($state.Manifest.apps | ForEach-Object { $_.id }) }
+    $todo = @(); $refused = $false
+    foreach ($id in $ids) {
+        $a = @($state.Actions | Where-Object { $_.Id -eq $id })[0]
+        if (-not $a) { & $say "${id}: FAILED - not listed on this stick"; [void]$codes.Add(4); continue }
+        if ($a.Status -eq 'NoBuild') { & $say "$($a.Name): FAILED - no installer on this stick"; [void]$codes.Add(4) }
+        elseif ($a.Status -in 'UpToDate', 'NewerInstalled') { & $say "$($a.Name): skipped - already installed ($($a.InstalledVersion)), stick has $($a.StickVersion)" }
+        else { $todo += $a }
+    }
+    # verify everything first (stick source only)
+    $ok = @()
+    foreach ($a in $todo) {
+        $app = @($state.Manifest.apps | Where-Object { $_.id -eq $a.Id })[0]
+        $h = Test-InstallerHash -Path (Join-Path $StickRoot $app.file) -ExpectedSha256 $app.sha256
+        $why = ''
+        if (-not $h.Ok) { $why = $h.Reason }
+        elseif (-not $AllowUnsigned) { $sg = Test-SignedRelease -StickRoot $StickRoot -App $app; if (-not $sg.Ok) { $why = $sg.Reason } }
+        if ($why) { & $say "$($a.Name): REFUSED - $why"; $refused = $true } else { $ok += $a }
+    }
+    $results = @()
+    if ($refused) {
+        foreach ($a in $ok) { & $say "$($a.Name): not installed - stopped because another installer failed verification" }
+        [void]$codes.Add(2)
+    } elseif ($ok.Count) {
+        $sp = @{ Actions = $state.Actions; Manifest = $state.Manifest; StickRoot = $StickRoot; Select = @($ok | ForEach-Object { $_.Id }); LockName = $LockName }
+        if ($AllowUnsigned) { $sp.AllowUnsigned = $true }
+        if ($Runner) { $sp.Runner = $Runner }
+        $results = @(Invoke-InstallPlan @sp)
+        foreach ($a in $ok) {
+            $r = @($results | Where-Object { $_.Id -eq $a.Id })[0]
+            if ($r.Result -eq 'installed') { & $say "$($a.Name): installed $($a.OfferVersion)" }
+            elseif ($r.Result -eq 'FAILED') { & $say (("$($a.Name): FAILED - installer exit code $($r.ExitCode) $($r.Detail)").TrimEnd()); [void]$codes.Add(1) }
+            elseif ($r.Detail -like 'Another install*') { & $say "$($a.Name): REFUSED - another install is already running"; [void]$codes.Add(5) }
+            else { & $say "$($a.Name): REFUSED - $($r.Detail)"; [void]$codes.Add(2) }
+        }
+    }
+    $code = 0
+    foreach ($p in 2, 5, 1, 4) { if ($codes -contains $p) { $code = $p; break } }
+    & $say $(if ($code -eq 0) { 'RESULT: OK (exit 0)' } else { "RESULT: FAILED (exit $code)" })
+    [pscustomobject]@{ ExitCode = $code; Lines = @($lines); Results = $results }
+}

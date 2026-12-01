@@ -16,7 +16,7 @@ test('usb installer: root cmd is tiny and only launches the real launcher', () =
   const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'scripts', 'make-usb.ps1'), 'utf8');
   const m = /\$rootCmd = @'\r?\n([\s\S]*?)\r?\n'@/.exec(src);
   assert.ok(m, 'root cmd here-string found');
-  assert.ok(m[1].split(/\r?\n/).length <= 12);
+  assert.ok(m[1].split(/\r?\n/).length <= 16);
   assert.match(m[1], /Hari Apps\\Launcher\\Launcher\.ps1/);
   assert.doesNotMatch(m[1], /del |rmdir|format |reg /i);
 });
