@@ -1,7 +1,7 @@
 <!-- Built by Hari - MIT License -->
 # Status and progress
 
-Last updated: 2026-11-30. Based on commit `2b0ba77` on `main` (kit version 0.3.0, spec 1).
+Last updated: 2026-11-30. Based on commit `2b0ba77` on `main` (kit version 0.3.1, spec 1).
 
 Legend:
 

@@ -5,7 +5,7 @@ Built by Hari - MIT License
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Language: JavaScript](https://img.shields.io/badge/language-JavaScript-yellow)](packages)
 [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-339933)](packages/updater/package.json)
-[![Kit version 0.3.0](https://img.shields.io/badge/kit-v0.3.0%20(pre--1.0)-orange)](package.json)
+[![Kit version 0.3.1](https://img.shields.io/badge/kit-v0.3.1%20(pre--1.0)-orange)](package.json)
 [![Spec v1](https://img.shields.io/badge/spec-v1-informational)](spec/README.md)
 [![CI: none, tests run locally](https://img.shields.io/badge/CI-none%20(local%20tests)-lightgrey)](CONTRIBUTING.md#run-the-tests)
 
