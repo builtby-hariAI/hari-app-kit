@@ -87,7 +87,11 @@ function Get-FileVersionText([string]$ExePath) {
 # falls back to the product version of the app exe when the key has none.
 function Get-InstalledApp {
     param([Parameter(Mandatory)][string]$DisplayName, [string]$ExeName, [scriptblock]$Entries = { Get-UninstallEntries })
-    $hit = @(& $Entries) | Where-Object { $_.DisplayName -eq $DisplayName } | Sort-Object { $_.Hive -ne 'user' } | Select-Object -First 1
+    # electron-builder registers "<Product> <version>" (e.g. "PC Manager 0.2.0-beta.2"), so accept the bare name or the name
+    # followed by a version. Not a prefix match: "PC Manager Pro" or "PC Manager Helper" must not count.
+    $vRe = '^' + [regex]::Escape($DisplayName) + ' v?\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$'
+    $hit = @(& $Entries | ForEach-Object { $_ }) | Where-Object { $_.DisplayName -eq $DisplayName -or $_.DisplayName -match $vRe } |
+        Sort-Object { $_.Hive -ne 'user' } | Select-Object -First 1
     if (-not $hit) { return [pscustomobject]@{ Installed = $false; Version = ''; Location = ''; Exe = ''; Hive = '' } }
     $loc = $hit.InstallLocation
     $exe = ''
@@ -203,7 +207,9 @@ function Get-OnlineLatest {
         }
     }
     try {
-        $rels = @(& $Fetcher "https://api.github.com/repos/$Repo/releases?per_page=5") | Where-Object { $_ -and -not $_.draft }
+        # Windows PowerShell 5.1's Invoke-RestMethod emits a JSON array as ONE object; ForEach-Object unrolls it so each
+        # release is filtered on its own (otherwise -not $array.draft is $false and every release is dropped).
+        $rels = @(& $Fetcher "https://api.github.com/repos/$Repo/releases?per_page=5" | ForEach-Object { $_ }) | Where-Object { $_ -and -not $_.draft }
         $best = $null
         foreach ($r in $rels) {
             $v = ([string]$r.tag_name).TrimStart('v')
