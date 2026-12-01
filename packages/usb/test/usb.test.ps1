@@ -46,6 +46,20 @@ Check 'ver: beta.10 > beta.2 (numeric)' ((Compare-HariVersion '1.0.0-beta.10' '1
 Check 'ver: v-prefix equal' ((Compare-HariVersion 'v1.2.3' '1.2.3') -eq 0)
 Check 'ver: garbage is null' ($null -eq (Compare-HariVersion 'abc' '1.0.0'))
 
+# --- installed detection: electron-builder registers "<Product> <version>" ---
+$ebEntries = { @([pscustomobject]@{ Key = 'k1'; Hive = 'user'; DisplayName = 'PC Manager 0.2.0-beta.2'; DisplayVersion = '0.2.0-beta.2'; InstallLocation = ''; UninstallString = '' }) }
+$ia = Get-InstalledApp -DisplayName 'PC Manager' -ExeName 'PC Manager.exe' -Entries $ebEntries
+Check 'installed: "PC Manager 0.2.0-beta.2" counts as PC Manager' ($ia.Installed -and $ia.Version -eq '0.2.0-beta.2')
+$other = { @([pscustomobject]@{ Key = 'k2'; Hive = 'user'; DisplayName = 'PC Manager Helper'; DisplayVersion = '1.0.0'; InstallLocation = ''; UninstallString = '' }) }
+Check 'installed: "PC Manager Helper" does not count' (-not (Get-InstalledApp -DisplayName 'PC Manager' -Entries $other).Installed)
+
+# --- online: Windows PowerShell 5.1 Invoke-RestMethod returns a JSON array as ONE object ---
+$oneObj = { param($u) $rels = @([pscustomobject]@{ tag_name = 'v0.2.0-beta.2'; draft = $false; html_url = 'https://github.com/o/r/releases/tag/v0.2.0-beta.2'; assets = @() },
+                                [pscustomobject]@{ tag_name = 'v0.2.0-beta.1'; draft = $false; html_url = 'x'; assets = @() })
+            Write-Output -NoEnumerate $rels }
+$ol = Get-OnlineLatest -Repo 'o/r' -Fetcher $oneObj
+Check 'online: a release list returned as one object is unrolled' ($ol -and $ol.Version -eq '0.2.0-beta.2')
+
 # --- 1 fresh install ---
 $s = New-FakeStick 'fresh' '0.2.0' '0.1.0'
 $r = Run $s @() @('pc-manager')
