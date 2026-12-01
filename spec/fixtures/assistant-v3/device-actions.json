@@ -1,0 +1,529 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 5 (device actions). For S18 (Node) and S20 (Swift). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S18",
+  "devices": [
+    {
+      "id": "a1a1a1a1",
+      "name": "desk-pc",
+      "role": "satellite"
+    },
+    {
+      "id": "b2b2b2b2",
+      "name": "kitchen-mac",
+      "role": "hub"
+    },
+    {
+      "id": "c3c3c3c3",
+      "name": "pocket-phone",
+      "role": "satellite"
+    },
+    {
+      "id": "d4d4d4d4",
+      "name": "unknown-tablet",
+      "role": "none"
+    }
+  ],
+  "endpoint": {
+    "method": "POST",
+    "path": "/api/control/tool",
+    "request": [
+      "target",
+      "tool",
+      "input",
+      "request_id"
+    ],
+    "ok": [
+      "ok",
+      "target",
+      "tool",
+      "result",
+      "undo_id"
+    ],
+    "error": [
+      "error",
+      "message"
+    ]
+  },
+  "sync_messages": {
+    "req": {
+      "t": "tool-req",
+      "from": "c3c3c3c3",
+      "target": "a1a1a1a1",
+      "tool": "open_app",
+      "input": {
+        "name": "Spotify"
+      },
+      "request_id": "REQAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "res": {
+      "t": "tool-res",
+      "request_id": "REQAAAAAAAAAAAAAAAAAAAAAAA",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "result": {
+          "opened": "Spotify"
+        }
+      }
+    }
+  },
+  "default_target_state": {
+    "id": "a1a1a1a1",
+    "role": "satellite",
+    "paired": [
+      "b2b2b2b2",
+      "c3c3c3c3"
+    ],
+    "control_on": true,
+    "game_mode": false,
+    "apps": [
+      "Spotify",
+      "Notepad"
+    ],
+    "seen": [],
+    "answer": null
+  },
+  "game_mode_still_allowed": [
+    "game_mode",
+    "set_game_mode",
+    "system_stats"
+  ],
+  "limits": {
+    "per_device_per_min": 30,
+    "body_bytes": 65536,
+    "confirm_timeout_ms": 120000,
+    "replay_window_ms": 600000,
+    "one_tool_per_request": true
+  },
+  "check_order": [
+    "not_paired",
+    "control_off",
+    "bad_request",
+    "unknown_target",
+    "unknown_tool",
+    "tool_not_remote",
+    "game_mode",
+    "bad_request (input)",
+    "app_not_allowed",
+    "replay",
+    "confirm"
+  ],
+  "cases": [
+    {
+      "name": "phone opens an app on the PC",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQABAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 200,
+        "confirm": false
+      }
+    },
+    {
+      "name": "unpaired device is refused",
+      "request": {
+        "from": "d4d4d4d4",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQACAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 401,
+        "code": "not_paired"
+      }
+    },
+    {
+      "name": "control switched off on the target",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQADAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "control_on": false
+      },
+      "expect": {
+        "status": 403,
+        "code": "control_off"
+      }
+    },
+    {
+      "name": "Game Mode on the target refuses",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQAEAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "game_mode": true
+      },
+      "expect": {
+        "status": 403,
+        "code": "game_mode"
+      }
+    },
+    {
+      "name": "Game Mode can still be ended from the phone",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "set_game_mode",
+        "input": {
+          "active": false
+        },
+        "request_id": "REQAFAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "game_mode": true
+      },
+      "expect": {
+        "status": 200,
+        "confirm": false
+      }
+    },
+    {
+      "name": "stats still answer in Game Mode",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "system_stats",
+        "input": {},
+        "request_id": "REQAGAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "game_mode": true
+      },
+      "expect": {
+        "status": 200,
+        "confirm": false
+      }
+    },
+    {
+      "name": "app not on the allowed list",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Registry Editor"
+        },
+        "request_id": "REQAHAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 403,
+        "code": "app_not_allowed"
+      }
+    },
+    {
+      "name": "unknown tool",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "format_disk",
+        "input": {},
+        "request_id": "REQAIAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 404,
+        "code": "unknown_tool"
+      }
+    },
+    {
+      "name": "a tool that is never remote",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "remember",
+        "input": {
+          "fact": "Likes rain"
+        },
+        "request_id": "REQAJAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 403,
+        "code": "tool_not_remote"
+      }
+    },
+    {
+      "name": "memory is never listed for another device",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "list_memory",
+        "input": {},
+        "request_id": "REQBAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 403,
+        "code": "tool_not_remote"
+      }
+    },
+    {
+      "name": "no chains",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "run_on_device",
+        "input": {
+          "device": "b2b2b2b2",
+          "tool": "open_app",
+          "input": {
+            "name": "Notes"
+          }
+        },
+        "request_id": "REQBBAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 403,
+        "code": "tool_not_remote"
+      }
+    },
+    {
+      "name": "bad input",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": ""
+        },
+        "request_id": "REQBCAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 400,
+        "code": "bad_request"
+      }
+    },
+    {
+      "name": "extra input field",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify",
+          "args": "--now"
+        },
+        "request_id": "REQBDAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 400,
+        "code": "bad_request"
+      }
+    },
+    {
+      "name": "wrong target",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "b2b2b2b2",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQBEAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 404,
+        "code": "unknown_target"
+      }
+    },
+    {
+      "name": "missing request id",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "abc"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 400,
+        "code": "bad_request"
+      }
+    },
+    {
+      "name": "destructive confirms on the target: yes",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "move_to_trash",
+        "input": {
+          "paths": [
+            "Downloads/old.zip"
+          ]
+        },
+        "request_id": "REQBGAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "answer": "yes"
+      },
+      "expect": {
+        "status": 200,
+        "confirm": true
+      }
+    },
+    {
+      "name": "destructive confirms on the target: no",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "move_to_trash",
+        "input": {
+          "paths": [
+            "Downloads/old.zip"
+          ]
+        },
+        "request_id": "REQBHAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "answer": "no"
+      },
+      "expect": {
+        "status": 403,
+        "code": "denied_by_user",
+        "confirm": true
+      }
+    },
+    {
+      "name": "destructive confirms on the target: nobody answers",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "move_to_trash",
+        "input": {
+          "paths": [
+            "Downloads/old.zip"
+          ]
+        },
+        "request_id": "REQBIAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 408,
+        "code": "confirm_timeout",
+        "confirm": true
+      }
+    },
+    {
+      "name": "destructive is refused in Game Mode before any card",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "move_to_trash",
+        "input": {
+          "paths": [
+            "Downloads/old.zip"
+          ]
+        },
+        "request_id": "REQBJAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "game_mode": true,
+        "answer": "yes"
+      },
+      "expect": {
+        "status": 403,
+        "code": "game_mode"
+      }
+    },
+    {
+      "name": "a timer on the other device",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "set_timer",
+        "input": {
+          "seconds": 300,
+          "label": "tea"
+        },
+        "request_id": "REQCAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 200,
+        "confirm": false
+      }
+    },
+    {
+      "name": "media key on the other device",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "media_key",
+        "input": {
+          "key": "play_pause"
+        },
+        "request_id": "REQCBAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {},
+      "expect": {
+        "status": 200,
+        "confirm": false
+      }
+    },
+    {
+      "name": "the same request id is answered once",
+      "request": {
+        "from": "c3c3c3c3",
+        "target": "a1a1a1a1",
+        "tool": "open_app",
+        "input": {
+          "name": "Spotify"
+        },
+        "request_id": "REQCCAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "target_state": {
+        "seen": [
+          "REQCCAAAAAAAAAAAAAAAAAAAAA"
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "replay": true
+      }
+    }
+  ],
+  "log_line": {
+    "time": "2026-11-30T09:00:00-06:00",
+    "action": "open_app",
+    "target": "Spotify",
+    "brain": "local",
+    "dry_run": false,
+    "result": "ok",
+    "origin": "remote",
+    "from": "c3c3c3c3"
+  }
+}

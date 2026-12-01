@@ -1,0 +1,948 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 7 (voice events). For S04, S06, S07 (Windows) and S09, S21 (Apple). There is no wake event of any kind. All content is made up.",
+  "assistant_spec": 3,
+  "package": "S04",
+  "types": [
+    "press",
+    "release",
+    "partial",
+    "final",
+    "speak_start",
+    "speak_stop",
+    "barge_in",
+    "cancel",
+    "error"
+  ],
+  "press_sources": [
+    "hotkey",
+    "orb",
+    "tray",
+    "phone_button",
+    "action_button",
+    "dock_touch",
+    "shortcut",
+    "keyboard_key"
+  ],
+  "release_by": [
+    "key",
+    "press",
+    "vad",
+    "timeout"
+  ],
+  "speak_stop_reasons": [
+    "done",
+    "barge_in",
+    "cancel",
+    "error"
+  ],
+  "forbidden_types": [
+    "wake",
+    "wake_word",
+    "hotword",
+    "listen_always",
+    "vad_start"
+  ],
+  "limits": {
+    "max_hold_ms": 60000,
+    "mic_closed_after_release_ms": 100,
+    "barge_in_stop_ms": 200,
+    "idle_kill_ms": 60000
+  },
+  "swift_map": {
+    "press": "PTTEvent.pressDown",
+    "release+final": "PTTEvent.pressUp(transcript:)",
+    "cancel": "PTTEvent.cancel",
+    "speak_start": "PTTEffect.speak",
+    "speak_stop done": "PTTEvent.speechFinished(turn:)",
+    "barge_in": "PTTEffect.stopSpeaking / PTTEffect.cancelBrain",
+    "error": "PTTEvent.failed"
+  },
+  "phases": {
+    "idle": "VoicePhase.idle",
+    "listening": "VoicePhase.listening",
+    "finalizing": "VoicePhase.thinking",
+    "thinking": "VoicePhase.thinking",
+    "speaking": "VoicePhase.speaking"
+  },
+  "valid": [
+    {
+      "name": "hold to talk, two sentences",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 2,
+          "t_ms": 300,
+          "turn": 1,
+          "text": "what"
+        },
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "what time is"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 4,
+          "t_ms": 1200,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 5,
+          "t_ms": 1500,
+          "turn": 1,
+          "text": "what time is it"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 6,
+          "t_ms": 1700,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 7,
+          "t_ms": 2900,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "done"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 8,
+          "t_ms": 2950,
+          "turn": 1,
+          "sentence": 1
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 9,
+          "t_ms": 4000,
+          "turn": 1,
+          "sentence": 1,
+          "reason": "done",
+          "last": true
+        }
+      ]
+    },
+    {
+      "name": "toggle style: second press closes the mic",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "orb"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 2000,
+          "turn": 1,
+          "by": "press"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 2300,
+          "turn": 1,
+          "text": "open spotify"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 4,
+          "t_ms": 2500,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 5,
+          "t_ms": 3500,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "done",
+          "last": true
+        }
+      ]
+    },
+    {
+      "name": "end of phrase found after a press",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "phone_button"
+        },
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "text": "set a timer"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 3,
+          "t_ms": 2100,
+          "turn": 1,
+          "by": "vad"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 4,
+          "t_ms": 2300,
+          "turn": 1,
+          "text": "set a timer for ten minutes"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 5,
+          "t_ms": 2400,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 6,
+          "t_ms": 3300,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "done",
+          "last": true
+        }
+      ]
+    },
+    {
+      "name": "barge-in while speaking",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 900,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 1200,
+          "turn": 1,
+          "text": "tell me about lighthouses"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 4,
+          "t_ms": 2500,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "barge_in",
+          "seq": 5,
+          "t_ms": 3000,
+          "turn": 1
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 6,
+          "t_ms": 3100,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "barge_in"
+        },
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 7,
+          "t_ms": 3100,
+          "turn": 2,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 8,
+          "t_ms": 4000,
+          "turn": 2,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 9,
+          "t_ms": 4200,
+          "turn": 2,
+          "text": "stop"
+        },
+        {
+          "v": 3,
+          "type": "cancel",
+          "seq": 10,
+          "t_ms": 4250,
+          "turn": 2
+        }
+      ]
+    },
+    {
+      "name": "barge-in while thinking",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "dock_touch"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 800,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 1000,
+          "turn": 1,
+          "text": "plan my week"
+        },
+        {
+          "v": 3,
+          "type": "barge_in",
+          "seq": 4,
+          "t_ms": 1500,
+          "turn": 1
+        },
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 5,
+          "t_ms": 1500,
+          "turn": 2,
+          "source": "dock_touch"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 6,
+          "t_ms": 2200,
+          "turn": 2,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 7,
+          "t_ms": 2400,
+          "turn": 2,
+          "text": ""
+        }
+      ]
+    },
+    {
+      "name": "nothing heard",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "tray"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 600,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 800,
+          "turn": 1,
+          "text": ""
+        }
+      ]
+    },
+    {
+      "name": "cancel while listening",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "action_button"
+        },
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 2,
+          "t_ms": 300,
+          "turn": 1,
+          "text": "um"
+        },
+        {
+          "v": 3,
+          "type": "cancel",
+          "seq": 3,
+          "t_ms": 500,
+          "turn": 1
+        }
+      ]
+    },
+    {
+      "name": "held to the limit",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 60000,
+          "turn": 1,
+          "by": "timeout"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 60300,
+          "turn": 1,
+          "text": "a very long note"
+        },
+        {
+          "v": 3,
+          "type": "error",
+          "seq": 4,
+          "t_ms": 61000,
+          "turn": 1,
+          "code": "brain_unreachable"
+        }
+      ]
+    },
+    {
+      "name": "speech engine fails",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "shortcut"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "hello"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 4,
+          "t_ms": 900,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 5,
+          "t_ms": 950,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "error"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a wake event",
+      "events": [
+        {
+          "v": 3,
+          "type": "wake",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 0,
+          "phrase": "hey sunny"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 2,
+          "t_ms": 900,
+          "turn": 0,
+          "text": "what time is it"
+        }
+      ],
+      "error": "unknown event type"
+    },
+    {
+      "name": "partial text with no press",
+      "events": [
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 0,
+          "text": "hello"
+        }
+      ],
+      "error": "event outside a pressed turn"
+    },
+    {
+      "name": "final before release",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 2,
+          "t_ms": 900,
+          "turn": 1,
+          "text": "hello"
+        }
+      ],
+      "error": "final before release"
+    },
+    {
+      "name": "mic left open",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "partial",
+          "seq": 2,
+          "t_ms": 400,
+          "turn": 1,
+          "text": "hello"
+        }
+      ],
+      "error": "ends with the mic open"
+    },
+    {
+      "name": "mic open longer than 60 s",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 60001,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 60200,
+          "turn": 1,
+          "text": "x"
+        }
+      ],
+      "error": "mic open longer than 60 s"
+    },
+    {
+      "name": "release without a cause",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "x"
+        }
+      ],
+      "error": "release needs by"
+    },
+    {
+      "name": "release by a wake word",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "wake_word"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "x"
+        }
+      ],
+      "error": "release needs by"
+    },
+    {
+      "name": "press from an unknown source",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "wake_word"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": ""
+        }
+      ],
+      "error": "press needs a known source"
+    },
+    {
+      "name": "speaking over a new press",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "x"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 4,
+          "t_ms": 900,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 5,
+          "t_ms": 1000,
+          "turn": 2,
+          "source": "hotkey"
+        }
+      ],
+      "error": "stop speech before the next press"
+    },
+    {
+      "name": "press during thinking without barge_in",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "x"
+        },
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 4,
+          "t_ms": 1000,
+          "turn": 2,
+          "source": "hotkey"
+        }
+      ],
+      "error": "press during a reply needs barge_in first"
+    },
+    {
+      "name": "speech goes on after barge_in",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 500,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 700,
+          "turn": 1,
+          "text": "x"
+        },
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 4,
+          "t_ms": 900,
+          "turn": 1,
+          "sentence": 0
+        },
+        {
+          "v": 3,
+          "type": "barge_in",
+          "seq": 5,
+          "t_ms": 1000,
+          "turn": 1
+        },
+        {
+          "v": 3,
+          "type": "speak_stop",
+          "seq": 6,
+          "t_ms": 1100,
+          "turn": 1,
+          "sentence": 0,
+          "reason": "done"
+        }
+      ],
+      "error": "reason barge_in goes with a barge_in event"
+    },
+    {
+      "name": "speak with no turn",
+      "events": [
+        {
+          "v": 3,
+          "type": "speak_start",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 0,
+          "sentence": 0
+        }
+      ],
+      "error": "event outside a pressed turn"
+    },
+    {
+      "name": "time goes back",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 100,
+          "turn": 1,
+          "source": "hotkey"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 50,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 3,
+          "t_ms": 60,
+          "turn": 1,
+          "text": ""
+        }
+      ],
+      "error": "t_ms must not go back"
+    },
+    {
+      "name": "seq skips",
+      "events": [
+        {
+          "v": 3,
+          "type": "press",
+          "seq": 1,
+          "t_ms": 0,
+          "turn": 1,
+          "source": "tray"
+        },
+        {
+          "v": 3,
+          "type": "release",
+          "seq": 2,
+          "t_ms": 600,
+          "turn": 1,
+          "by": "key"
+        },
+        {
+          "v": 3,
+          "type": "final",
+          "seq": 5,
+          "t_ms": 800,
+          "turn": 1,
+          "text": ""
+        }
+      ],
+      "error": "seq must go up by one"
+    }
+  ]
+}

@@ -1,0 +1,1358 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 2 (tool manifest). For S12 (loader), S14 and S15 (new tools, MCP). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S12",
+  "enums": {
+    "risk": [
+      "read",
+      "write",
+      "destructive"
+    ],
+    "confirm": [
+      "never",
+      "model",
+      "always"
+    ],
+    "remote": [
+      "never",
+      "allow",
+      "confirm"
+    ],
+    "game_mode": [
+      "run",
+      "pause"
+    ],
+    "changes": [
+      "files",
+      "notes",
+      "memory",
+      "settings",
+      "apps",
+      "network",
+      "timers",
+      "clipboard",
+      "media",
+      "screen",
+      "devices"
+    ],
+    "origin": [
+      "owner",
+      "brain",
+      "remote"
+    ],
+    "platforms": [
+      "win",
+      "mac",
+      "ios"
+    ]
+  },
+  "forbidden_names": [
+    "shell",
+    "run_command",
+    "exec",
+    "delete_file",
+    "permanent_delete"
+  ],
+  "v1_upgrade": {
+    "system_stats": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [],
+      "mcp": true
+    },
+    "add_note": {
+      "risk": "write",
+      "undo": {
+        "kind": "trash_note"
+      },
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "notes"
+      ],
+      "mcp": true
+    },
+    "read_notes": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [],
+      "mcp": true
+    },
+    "remember": {
+      "risk": "write",
+      "undo": {
+        "kind": "remove_memory_line"
+      },
+      "game_mode": "run",
+      "confirm": "always",
+      "remote": "never",
+      "changes": [
+        "memory"
+      ],
+      "mcp": true
+    },
+    "open_app": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "pause",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [
+        "apps"
+      ],
+      "mcp": true
+    },
+    "open_file": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "pause",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "apps"
+      ],
+      "mcp": true
+    },
+    "find_files": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "pause",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [],
+      "mcp": true
+    },
+    "move_to_trash": {
+      "risk": "destructive",
+      "undo": {
+        "kind": "restore_from_trash"
+      },
+      "game_mode": "pause",
+      "confirm": "always",
+      "remote": "confirm",
+      "changes": [
+        "files"
+      ],
+      "mcp": true
+    },
+    "frontmost_app": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [],
+      "mcp": true
+    },
+    "run_shortcut": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "pause",
+      "confirm": "model",
+      "remote": "never",
+      "changes": [
+        "apps"
+      ],
+      "mcp": true
+    },
+    "show_widget": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "screen"
+      ],
+      "mcp": true
+    },
+    "update_widget": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "screen"
+      ],
+      "mcp": true
+    },
+    "remove_widget": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "screen"
+      ],
+      "mcp": true
+    },
+    "list_widgets": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [],
+      "mcp": true
+    },
+    "game_mode": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [],
+      "mcp": true
+    },
+    "set_timer": {
+      "risk": "write",
+      "undo": {
+        "kind": "cancel_timer"
+      },
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [
+        "timers"
+      ],
+      "mcp": true
+    },
+    "add_reminder": {
+      "risk": "write",
+      "undo": {
+        "kind": "cancel_reminder"
+      },
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [
+        "timers"
+      ],
+      "mcp": true
+    },
+    "cancel_timer": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [
+        "timers"
+      ],
+      "mcp": true
+    },
+    "list_timers": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [],
+      "mcp": true
+    },
+    "list_reminders": {
+      "risk": "read",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [],
+      "mcp": true
+    },
+    "complete_reminder": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "allow",
+      "changes": [
+        "timers"
+      ],
+      "mcp": true
+    },
+    "undo_action": {
+      "risk": "write",
+      "undo": null,
+      "game_mode": "run",
+      "confirm": "never",
+      "remote": "never",
+      "changes": [
+        "files",
+        "notes",
+        "memory",
+        "timers"
+      ],
+      "mcp": true
+    }
+  },
+  "added_tools": [
+    {
+      "manifest": 3,
+      "name": "list_memory",
+      "description": "List what the assistant remembers, all of it or one group. Answered on the device, never by a cloud model.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "people",
+              "places",
+              "work",
+              "devices",
+              "likes",
+              "other"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "read",
+      "changes": [],
+      "confirm": "never",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "run",
+      "mcp": false
+    },
+    {
+      "manifest": 3,
+      "name": "forget",
+      "description": "Remove one fact from memory. Always shows the fact and asks first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "memory"
+      ],
+      "confirm": "always",
+      "undo": {
+        "kind": "restore_memory_line"
+      },
+      "remote": "never",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "set_alarm",
+      "description": "Set an alarm for a clock time on this device. Returns {id} (8 hex).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "timers"
+      ],
+      "confirm": "never",
+      "undo": {
+        "kind": "cancel_alarm"
+      },
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "cancel_alarm",
+      "description": "Cancel an alarm by its id.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "timers"
+      ],
+      "confirm": "never",
+      "undo": null,
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "list_alarms",
+      "description": "List alarms that are set.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "read",
+      "changes": [],
+      "confirm": "never",
+      "undo": null,
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "open_url",
+      "description": "Open one https link in the default browser.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^https://[^\\s]+$"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "apps"
+      ],
+      "confirm": "never",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "pause",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "set_game_mode",
+      "description": "Turn Game Mode on or off. A model may turn it on, never off.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "settings"
+      ],
+      "confirm": "model",
+      "undo": {
+        "kind": "restore_game_mode"
+      },
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "list_devices",
+      "description": "List the paired devices and whether each is online.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "read",
+      "changes": [],
+      "confirm": "never",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "send_file",
+      "description": "Send files from your own folders to one of your paired devices. Cannot be undone.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "paths",
+          "device"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "network"
+      ],
+      "confirm": "always",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "pause",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "media_key",
+      "description": "Press one media key: play or pause, next, previous, stop.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "play_pause",
+              "next",
+              "previous",
+              "stop"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "media"
+      ],
+      "confirm": "never",
+      "undo": null,
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "set_volume",
+      "description": "Set, step or mute the output volume.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "step": {
+            "type": "integer",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "mute": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "media"
+      ],
+      "confirm": "never",
+      "undo": {
+        "kind": "restore_volume"
+      },
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "clipboard_read",
+      "description": "Read the text on the clipboard. Always asks first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "read",
+      "changes": [],
+      "confirm": "always",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "run",
+      "mcp": true
+    },
+    {
+      "manifest": 3,
+      "name": "run_on_device",
+      "description": "Run one allowed tool on another paired device. The other device decides.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "tool": {
+            "type": "string",
+            "pattern": "^[a-z][a-z_]{1,39}$"
+          },
+          "input": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "device",
+          "tool",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "write",
+      "changes": [
+        "devices"
+      ],
+      "confirm": "model",
+      "undo": null,
+      "remote": "never",
+      "game_mode": "run",
+      "mcp": true
+    }
+  ],
+  "sample_pack": {
+    "folder": "tools/coin_flip",
+    "files": [
+      "tool.json",
+      "index.js"
+    ],
+    "manifest": {
+      "manifest": 3,
+      "name": "coin_flip",
+      "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "read",
+      "changes": [],
+      "confirm": "never",
+      "undo": null,
+      "remote": "allow",
+      "game_mode": "run",
+      "mcp": true,
+      "platforms": [
+        "win",
+        "mac"
+      ],
+      "entry": "index.js"
+    }
+  },
+  "invalid": [
+    {
+      "why": "forbidden name",
+      "manifest": {
+        "manifest": 3,
+        "name": "run_command",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "unknown field",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js",
+        "autorun": true
+      }
+    },
+    {
+      "why": "manifest must be 3",
+      "manifest": {
+        "manifest": 1,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "missing risk",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "open input schema",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "a read tool with undo",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": {
+          "kind": "undo_flip"
+        },
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "a read tool that changes files",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [
+          "files"
+        ],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "destructive without a confirm",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "destructive",
+        "changes": [
+          "files"
+        ],
+        "confirm": "never",
+        "undo": null,
+        "remote": "never",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "destructive and remote allow",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "destructive",
+        "changes": [
+          "files"
+        ],
+        "confirm": "always",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "sends without a confirm",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "write",
+        "changes": [
+          "network"
+        ],
+        "confirm": "never",
+        "undo": null,
+        "remote": "never",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "changes settings without a confirm",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "write",
+        "changes": [
+          "settings"
+        ],
+        "confirm": "never",
+        "undo": null,
+        "remote": "never",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "writes files with no undo and no confirm",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "write",
+        "changes": [
+          "files"
+        ],
+        "confirm": "never",
+        "undo": null,
+        "remote": "never",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "write that changes nothing",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "write",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "bad entry path",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "../index.js"
+      }
+    },
+    {
+      "why": "unknown platform",
+      "manifest": {
+        "manifest": 3,
+        "name": "coin_flip",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "linux-arm"
+        ],
+        "entry": "index.js"
+      }
+    },
+    {
+      "why": "name with a digit",
+      "manifest": {
+        "manifest": 3,
+        "name": "tool2",
+        "description": "Flip a coin. A sample read-only tool for the action pack docs.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "risk": "read",
+        "changes": [],
+        "confirm": "never",
+        "undo": null,
+        "remote": "allow",
+        "game_mode": "run",
+        "mcp": true,
+        "platforms": [
+          "win",
+          "mac"
+        ],
+        "entry": "index.js"
+      }
+    }
+  ],
+  "confirm_cases": [
+    {
+      "tool": "system_stats",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "system_stats",
+      "origin": "brain",
+      "confirm": false
+    },
+    {
+      "tool": "system_stats",
+      "origin": "remote",
+      "confirm": false
+    },
+    {
+      "tool": "open_app",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "open_app",
+      "origin": "brain",
+      "confirm": false
+    },
+    {
+      "tool": "open_app",
+      "origin": "remote",
+      "confirm": false
+    },
+    {
+      "tool": "move_to_trash",
+      "origin": "owner",
+      "confirm": true
+    },
+    {
+      "tool": "move_to_trash",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "move_to_trash",
+      "origin": "remote",
+      "confirm": true
+    },
+    {
+      "tool": "remember",
+      "origin": "owner",
+      "confirm": true
+    },
+    {
+      "tool": "remember",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "remember",
+      "origin": "remote",
+      "confirm": true
+    },
+    {
+      "tool": "run_shortcut",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "run_shortcut",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "run_shortcut",
+      "origin": "remote",
+      "confirm": false
+    },
+    {
+      "tool": "set_game_mode",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "set_game_mode",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "set_game_mode",
+      "origin": "remote",
+      "confirm": false
+    },
+    {
+      "tool": "set_timer",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "set_timer",
+      "origin": "brain",
+      "confirm": false
+    },
+    {
+      "tool": "set_timer",
+      "origin": "remote",
+      "confirm": false
+    },
+    {
+      "tool": "send_file",
+      "origin": "owner",
+      "confirm": true
+    },
+    {
+      "tool": "send_file",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "send_file",
+      "origin": "remote",
+      "confirm": true
+    },
+    {
+      "tool": "clipboard_read",
+      "origin": "owner",
+      "confirm": true
+    },
+    {
+      "tool": "clipboard_read",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "clipboard_read",
+      "origin": "remote",
+      "confirm": true
+    },
+    {
+      "tool": "run_on_device",
+      "origin": "owner",
+      "confirm": false
+    },
+    {
+      "tool": "run_on_device",
+      "origin": "brain",
+      "confirm": true
+    },
+    {
+      "tool": "run_on_device",
+      "origin": "remote",
+      "confirm": false
+    }
+  ],
+  "origin_rules": [
+    {
+      "tool": "set_game_mode",
+      "input": {
+        "active": false
+      },
+      "origin": "brain",
+      "result": "denied",
+      "why": "a model never turns Game Mode off"
+    },
+    {
+      "tool": "set_game_mode",
+      "input": {
+        "active": false
+      },
+      "origin": "owner",
+      "result": "ok"
+    },
+    {
+      "tool": "set_game_mode",
+      "input": {
+        "active": false
+      },
+      "origin": "remote",
+      "result": "ok",
+      "why": "the owner pressed it on another device"
+    },
+    {
+      "tool": "run_on_device",
+      "input": {
+        "device": "b2b2b2b2",
+        "tool": "run_on_device",
+        "input": {}
+      },
+      "origin": "brain",
+      "result": "denied",
+      "why": "no chains"
+    }
+  ],
+  "mcp": {
+    "server": "assistant",
+    "prefix": "mcp__assistant__",
+    "transport": "stdio",
+    "brain_field": "cloud",
+    "origin": "brain",
+    "confirm_timeout_ms": 120000,
+    "not_exposed": [
+      "list_memory"
+    ],
+    "allowed_tools": [
+      "mcp__assistant__add_note",
+      "mcp__assistant__add_reminder",
+      "mcp__assistant__cancel_alarm",
+      "mcp__assistant__cancel_timer",
+      "mcp__assistant__clipboard_read",
+      "mcp__assistant__complete_reminder",
+      "mcp__assistant__find_files",
+      "mcp__assistant__forget",
+      "mcp__assistant__frontmost_app",
+      "mcp__assistant__game_mode",
+      "mcp__assistant__list_alarms",
+      "mcp__assistant__list_devices",
+      "mcp__assistant__list_reminders",
+      "mcp__assistant__list_timers",
+      "mcp__assistant__list_widgets",
+      "mcp__assistant__media_key",
+      "mcp__assistant__move_to_trash",
+      "mcp__assistant__open_app",
+      "mcp__assistant__open_file",
+      "mcp__assistant__open_url",
+      "mcp__assistant__read_notes",
+      "mcp__assistant__remember",
+      "mcp__assistant__remove_widget",
+      "mcp__assistant__run_on_device",
+      "mcp__assistant__run_shortcut",
+      "mcp__assistant__send_file",
+      "mcp__assistant__set_alarm",
+      "mcp__assistant__set_game_mode",
+      "mcp__assistant__set_timer",
+      "mcp__assistant__set_volume",
+      "mcp__assistant__show_widget",
+      "mcp__assistant__system_stats",
+      "mcp__assistant__undo_action",
+      "mcp__assistant__update_widget"
+    ]
+  }
+}

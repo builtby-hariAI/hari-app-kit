@@ -1,0 +1,504 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 3 (memory v3). For S10 (Node) and S16 (Swift). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S10",
+  "n": 20,
+  "fill": 5,
+  "groups": [
+    "people",
+    "places",
+    "work",
+    "devices",
+    "likes",
+    "other"
+  ],
+  "stopwords": [
+    "the",
+    "an",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "on",
+    "at",
+    "for",
+    "with",
+    "is",
+    "are",
+    "wa",
+    "be",
+    "my",
+    "me",
+    "you",
+    "your",
+    "it",
+    "that",
+    "thi",
+    "what",
+    "who",
+    "how",
+    "do",
+    "doe",
+    "did",
+    "about",
+    "know",
+    "remember",
+    "forget",
+    "tell",
+    "can",
+    "ha",
+    "have",
+    "from",
+    "by",
+    "as",
+    "not",
+    "no",
+    "so",
+    "if",
+    "when",
+    "like",
+    "we",
+    "he",
+    "she",
+    "they",
+    "hi",
+    "her",
+    "their"
+  ],
+  "group_cues": {
+    "people": [
+      "sister",
+      "brother",
+      "mother",
+      "father",
+      "mum",
+      "mom",
+      "dad",
+      "wife",
+      "husband",
+      "partner",
+      "friend",
+      "daughter",
+      "son",
+      "boss",
+      "colleague",
+      "neighbour",
+      "neighbor",
+      "birthday"
+    ],
+    "places": [
+      "live",
+      "city",
+      "town",
+      "street",
+      "country",
+      "home",
+      "office",
+      "gym",
+      "airport",
+      "station",
+      "address"
+    ],
+    "work": [
+      "work",
+      "job",
+      "project",
+      "meeting",
+      "client",
+      "deadline",
+      "shift",
+      "team",
+      "manager",
+      "salary",
+      "company"
+    ],
+    "devices": [
+      "pc",
+      "laptop",
+      "phone",
+      "mac",
+      "tablet",
+      "monitor",
+      "keyboard",
+      "mouse",
+      "printer",
+      "router",
+      "headset",
+      "gpu"
+    ],
+    "likes": [
+      "favourite",
+      "favorite",
+      "love",
+      "enjoy",
+      "prefer",
+      "hate",
+      "dislike",
+      "allergic",
+      "hobby",
+      "tea",
+      "coffee",
+      "music",
+      "game"
+    ]
+  },
+  "sidecar": {
+    "file": "facts.json",
+    "added_fields": {
+      "g": "group, one of groups; absent = other after the cue rule ran once",
+      "lo": "true = never sent to a cloud brain; absent = false"
+    },
+    "example": {
+      "id": "AAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "fact": "Favourite tea is oat milk chai",
+      "source": "owner",
+      "date": "2026-11-29",
+      "hlc": "001796029200000-0000-a1a1a1a1",
+      "g": "likes"
+    }
+  },
+  "memory_md_unchanged": "# Things to remember\n\n- Favourite tea is oat milk chai (source: owner, date: 2026-11-29)\n- Bin day is Thursday (source: owner, date: 2026-11-12)\n",
+  "tokens": [
+    {
+      "text": "What are my sister's BIRTHDAY plans?",
+      "tokens": [
+        "sister",
+        "birthday",
+        "plan"
+      ]
+    },
+    {
+      "text": "Works four shifts a week",
+      "tokens": [
+        "work",
+        "four",
+        "shift",
+        "week"
+      ]
+    },
+    {
+      "text": "the GPU is at 80 C",
+      "tokens": [
+        "gpu",
+        "80"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "fact": "Mira is my sister and her birthday is 14 March",
+      "source": "owner",
+      "date": "2026-11-02",
+      "group": "people"
+    },
+    {
+      "fact": "Tomas is my colleague on the lighthouse project",
+      "source": "owner",
+      "date": "2026-10-20",
+      "group": "people"
+    },
+    {
+      "fact": "Lives in the town of Fernhollow",
+      "source": "owner",
+      "date": "2026-09-01",
+      "group": "places"
+    },
+    {
+      "fact": "The gym is on Quarry Street",
+      "source": "claude",
+      "date": "2026-11-20",
+      "group": "places"
+    },
+    {
+      "fact": "Works four shifts a week at the bakery",
+      "source": "owner",
+      "date": "2026-11-25",
+      "group": "work"
+    },
+    {
+      "fact": "The lighthouse project deadline is 12 December",
+      "source": "claude",
+      "date": "2026-11-28",
+      "group": "work"
+    },
+    {
+      "fact": "The desk PC has a noisy GPU fan",
+      "source": "local",
+      "date": "2026-08-15",
+      "group": "devices"
+    },
+    {
+      "fact": "Uses a split keyboard",
+      "source": "owner",
+      "date": "2026-07-01",
+      "group": "devices"
+    },
+    {
+      "fact": "Favourite tea is oat milk chai",
+      "source": "owner",
+      "date": "2026-11-29",
+      "group": "likes"
+    },
+    {
+      "fact": "Allergic to peanuts",
+      "source": "owner",
+      "date": "2026-06-10",
+      "local_only": true,
+      "group": "likes"
+    },
+    {
+      "fact": "Prefers short answers in the morning",
+      "source": "owner",
+      "date": "2026-11-10",
+      "group": "likes"
+    },
+    {
+      "fact": "Enjoys chess puzzles",
+      "source": "owner",
+      "date": "2026-05-05",
+      "group": "likes"
+    },
+    {
+      "fact": "Bin day is Thursday",
+      "source": "owner",
+      "date": "2026-11-12",
+      "group": "other"
+    },
+    {
+      "fact": "Shoe size is 43",
+      "source": "owner",
+      "date": "2026-04-04",
+      "group": "other"
+    }
+  ],
+  "pick": [
+    {
+      "ask": "when is my sister's birthday",
+      "picked": [
+        "Mira is my sister and her birthday is 14 March",
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street"
+      ]
+    },
+    {
+      "ask": "how is the lighthouse project going",
+      "picked": [
+        "The lighthouse project deadline is 12 December",
+        "Tomas is my colleague on the lighthouse project",
+        "Favourite tea is oat milk chai",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street"
+      ]
+    },
+    {
+      "ask": "what tea should I make",
+      "picked": [
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street",
+        "Bin day is Thursday"
+      ]
+    },
+    {
+      "ask": "am I allergic to anything",
+      "brain": "cloud",
+      "picked": [
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street",
+        "Bin day is Thursday"
+      ]
+    },
+    {
+      "ask": "am I allergic to anything",
+      "brain": "local",
+      "picked": [
+        "Allergic to peanuts",
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street"
+      ]
+    },
+    {
+      "ask": "why is my pc fan so loud",
+      "picked": [
+        "The desk PC has a noisy GPU fan",
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street"
+      ]
+    },
+    {
+      "ask": "tell me a joke",
+      "picked": [
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street",
+        "Bin day is Thursday"
+      ]
+    },
+    {
+      "ask": "tell me a joke",
+      "brain": "cloud",
+      "picked": [
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street",
+        "Bin day is Thursday"
+      ]
+    },
+    {
+      "ask": "",
+      "picked": [
+        "Favourite tea is oat milk chai",
+        "The lighthouse project deadline is 12 December",
+        "Works four shifts a week at the bakery",
+        "The gym is on Quarry Street",
+        "Bin day is Thursday"
+      ]
+    }
+  ],
+  "bulk": {
+    "count": 500,
+    "template": "Synthetic fact {i} about {topic}",
+    "topics": [
+      "gardening",
+      "cycling",
+      "baking",
+      "astronomy",
+      "pottery",
+      "sailing",
+      "origami",
+      "birdwatching",
+      "chess",
+      "knitting",
+      "archery",
+      "karaoke",
+      "surfing",
+      "juggling",
+      "calligraphy",
+      "beekeeping",
+      "fencing",
+      "skating",
+      "climbing",
+      "rowing",
+      "painting",
+      "yoga",
+      "drumming",
+      "weaving",
+      "kayaking"
+    ],
+    "date_rule": "fact i has date 2026-MM-DD with MM = (i mod 12)+1 and DD = (i mod 28)+1, both two digits; source owner; group other"
+  },
+  "bulk_pick": [
+    {
+      "ask": "any tips for chess",
+      "count": 20,
+      "first": "Synthetic fact 83 about chess",
+      "last": "Synthetic fact 408 about chess"
+    },
+    {
+      "ask": "what should I do this weekend",
+      "count": 5,
+      "first": "Synthetic fact 167 about skating",
+      "last": "Synthetic fact 83 about chess"
+    },
+    {
+      "ask": "gardening and baking ideas",
+      "count": 20,
+      "first": "Synthetic fact 275 about gardening",
+      "last": "Synthetic fact 125 about gardening"
+    }
+  ],
+  "summary": {
+    "total": 14,
+    "groups": {
+      "people": 2,
+      "places": 2,
+      "work": 2,
+      "devices": 2,
+      "likes": 4,
+      "other": 2
+    },
+    "newest": [
+      "Favourite tea is oat milk chai",
+      "The lighthouse project deadline is 12 December",
+      "Works four shifts a week at the bakery",
+      "The gym is on Quarry Street",
+      "Bin day is Thursday"
+    ]
+  },
+  "list_memory": [
+    {
+      "input": {},
+      "count": 14
+    },
+    {
+      "input": {
+        "group": "work"
+      },
+      "facts": [
+        "Works four shifts a week at the bakery",
+        "The lighthouse project deadline is 12 December"
+      ]
+    },
+    {
+      "input": {
+        "group": "likes",
+        "limit": 2
+      },
+      "facts": [
+        "Favourite tea is oat milk chai",
+        "Prefers short answers in the morning"
+      ]
+    }
+  ],
+  "forget": [
+    {
+      "say": "forget that",
+      "last": "Favourite tea is oat milk chai",
+      "result": "one",
+      "fact": "Favourite tea is oat milk chai"
+    },
+    {
+      "say": "forget that",
+      "last": null,
+      "result": "none"
+    },
+    {
+      "say": "forget that I am allergic to peanuts",
+      "query": "I am allergic to peanuts",
+      "result": "one",
+      "fact": "Allergic to peanuts"
+    },
+    {
+      "say": "forget the lighthouse project",
+      "query": "the lighthouse project",
+      "result": "ask",
+      "facts": [
+        "The lighthouse project deadline is 12 December",
+        "Tomas is my colleague on the lighthouse project"
+      ]
+    },
+    {
+      "say": "forget my passport number",
+      "query": "my passport number",
+      "result": "none"
+    }
+  ],
+  "forget_rules": {
+    "confirm": "always",
+    "one_fact_per_yes": true,
+    "undo_kind": "restore_memory_line",
+    "sync": "writes a tombstone {id, hlc} as in sync protocol v2"
+  }
+}

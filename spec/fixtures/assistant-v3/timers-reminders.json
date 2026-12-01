@@ -1,0 +1,184 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 2.5 (timers, reminders, alarms on Windows, same tool names as Swift). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S13",
+  "tools": [
+    "set_timer",
+    "cancel_timer",
+    "list_timers",
+    "add_reminder",
+    "list_reminders",
+    "complete_reminder",
+    "set_alarm",
+    "cancel_alarm",
+    "list_alarms"
+  ],
+  "undo_kinds": {
+    "set_timer": "cancel_timer",
+    "add_reminder": "cancel_reminder",
+    "set_alarm": "cancel_alarm"
+  },
+  "store": {
+    "file": "timers.json",
+    "example": {
+      "v": 3,
+      "timers": [
+        {
+          "id": "0a1b2c3d",
+          "kind": "timer",
+          "label": "pasta",
+          "ends_at": "2026-11-30T09:20:00-06:00"
+        },
+        {
+          "id": "9f8e7d6c",
+          "kind": "alarm",
+          "label": "",
+          "time": "07:00",
+          "ends_at": "2026-12-01T07:00:00-06:00"
+        }
+      ],
+      "reminders": [
+        {
+          "id": "11aa22bb",
+          "text": "call the dentist",
+          "list": "",
+          "due": "2026-12-01T10:00:00-06:00",
+          "done": false
+        }
+      ]
+    }
+  },
+  "calls": {
+    "set_alarm": {
+      "valid": [
+        {
+          "time": "07:00"
+        },
+        {
+          "time": "23:59",
+          "label": "bins"
+        }
+      ],
+      "invalid": [
+        {
+          "time": "7:00"
+        },
+        {
+          "time": "24:00"
+        },
+        {
+          "time": "07:00",
+          "repeat": "daily"
+        },
+        {}
+      ]
+    },
+    "cancel_alarm": {
+      "valid": [
+        {
+          "id": "9f8e7d6c"
+        }
+      ],
+      "invalid": [
+        {
+          "id": "XYZ"
+        },
+        {}
+      ]
+    },
+    "list_alarms": {
+      "valid": [
+        {}
+      ],
+      "invalid": [
+        {
+          "all": true
+        }
+      ]
+    }
+  },
+  "restart": [
+    {
+      "name": "a running timer survives a restart",
+      "now": "2026-11-30T09:10:00-06:00",
+      "ends_at": "2026-11-30T09:20:00-06:00",
+      "after_restart": "running",
+      "seconds_left": 600
+    },
+    {
+      "name": "a timer that ended while the app was closed fires once, marked late",
+      "now": "2026-11-30T09:25:00-06:00",
+      "ends_at": "2026-11-30T09:20:00-06:00",
+      "after_restart": "fire_late",
+      "late_seconds": 300
+    },
+    {
+      "name": "a timer more than 24 hours late is dropped without a toast",
+      "now": "2026-12-02T09:20:01-06:00",
+      "ends_at": "2026-11-30T09:20:00-06:00",
+      "after_restart": "drop"
+    },
+    {
+      "name": "an alarm moves to the next day after it fires",
+      "now": "2026-12-01T07:00:00-06:00",
+      "ends_at": "2026-12-01T07:00:00-06:00",
+      "after_restart": "fire",
+      "next": null
+    }
+  ],
+  "alarm_time": [
+    {
+      "time": "07:00",
+      "now_local": "2026-11-30T09:00:00",
+      "ends_local": "2026-12-01T07:00:00"
+    },
+    {
+      "time": "09:01",
+      "now_local": "2026-11-30T09:00:00",
+      "ends_local": "2026-11-30T09:01:00"
+    },
+    {
+      "time": "09:00",
+      "now_local": "2026-11-30T09:00:00",
+      "ends_local": "2026-12-01T09:00:00"
+    }
+  ],
+  "fire": [
+    {
+      "game_mode": false,
+      "kind": "timer",
+      "toast": true,
+      "sound": true,
+      "speak": false
+    },
+    {
+      "game_mode": true,
+      "kind": "timer",
+      "toast": true,
+      "toast_silent": true,
+      "sound": false,
+      "speak": false
+    },
+    {
+      "game_mode": true,
+      "kind": "alarm",
+      "toast": true,
+      "toast_silent": true,
+      "sound": false,
+      "speak": false
+    },
+    {
+      "game_mode": false,
+      "kind": "reminder",
+      "toast": true,
+      "sound": false,
+      "speak": false
+    }
+  ],
+  "limits": {
+    "max_timers": 20,
+    "max_alarms": 20,
+    "max_label": 100,
+    "no_timer_registered_when_empty": true
+  }
+}

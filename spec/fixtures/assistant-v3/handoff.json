@@ -1,0 +1,499 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 6 (handoff). For S19 (Node) and S20 (Swift). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S19",
+  "offer_window_ms": 600000,
+  "max_turns": 50,
+  "max_turn_chars": 8000,
+  "keep_ms": 86400000,
+  "sync_within_ms": 2000,
+  "setting": {
+    "key": "handoff",
+    "default": false
+  },
+  "conversations": [
+    {
+      "v": 3,
+      "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+      "started": "001796029200000-0000-c3c3c3c3",
+      "updated": "001796029204000-0000-c3c3c3c3",
+      "turns": [
+        {
+          "at": "001796029200000-0000-c3c3c3c3",
+          "device": "c3c3c3c3",
+          "role": "user",
+          "via": "voice",
+          "text": "what should I cook tonight",
+          "speaker": null
+        },
+        {
+          "at": "001796029204000-0000-c3c3c3c3",
+          "device": "c3c3c3c3",
+          "role": "assistant",
+          "via": "voice",
+          "text": "How about a lentil soup?",
+          "speaker": "c3c3c3c3"
+        }
+      ]
+    },
+    {
+      "v": 3,
+      "id": "CONVBBBBBBBBBBBBBBBBBBBBBB",
+      "started": "001796025600000-0000-a1a1a1a1",
+      "updated": "001796025700000-0000-a1a1a1a1",
+      "turns": [
+        {
+          "at": "001796025600000-0000-a1a1a1a1",
+          "device": "a1a1a1a1",
+          "role": "user",
+          "via": "typed",
+          "text": "draft a note about bins",
+          "speaker": null
+        },
+        {
+          "at": "001796025700000-0000-a1a1a1a1",
+          "device": "a1a1a1a1",
+          "role": "assistant",
+          "via": "typed",
+          "text": "Bins go out on Thursday.",
+          "speaker": null
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "another device speaks",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "a1a1a1a1"
+          }
+        ]
+      },
+      "error": "only the pressed device speaks"
+    },
+    {
+      "why": "a user turn has a speaker",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": "c3c3c3c3"
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "only a voice reply is spoken"
+    },
+    {
+      "why": "a typed reply is spoken",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "typed",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "only a voice reply is spoken"
+    },
+    {
+      "why": "stamp from another device",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-a1a1a1a1",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "turn stamp must come from the turn device"
+    },
+    {
+      "why": "extra field",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null,
+            "audio": "AAAA"
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "bad turn fields"
+    },
+    {
+      "why": "empty text",
+      "conversation": {
+        "v": 3,
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "bad turn text"
+    },
+    {
+      "why": "bad id",
+      "conversation": {
+        "v": 3,
+        "id": "conv-1",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      },
+      "error": "bad conversation header"
+    }
+  ],
+  "offer": [
+    {
+      "name": "the PC offers the phone chat",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "a1a1a1a1",
+      "now_ms": 1796029230000,
+      "handoff_on": true,
+      "offer": {
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "from": "c3c3c3c3"
+      }
+    },
+    {
+      "name": "the phone itself shows no card",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "c3c3c3c3",
+      "now_ms": 1796029230000,
+      "handoff_on": true,
+      "offer": null
+    },
+    {
+      "name": "nothing after 10 minutes",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "a1a1a1a1",
+      "now_ms": 1796029804001,
+      "handoff_on": true,
+      "offer": null
+    },
+    {
+      "name": "still offered at exactly 10 minutes",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "a1a1a1a1",
+      "now_ms": 1796029804000,
+      "handoff_on": true,
+      "offer": {
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "from": "c3c3c3c3"
+      }
+    },
+    {
+      "name": "off by default",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "a1a1a1a1",
+      "now_ms": 1796029230000,
+      "handoff_on": false,
+      "offer": null
+    },
+    {
+      "name": "only old chats",
+      "conversations": [
+        "CONVBBBBBBBBBBBBBBBBBBBBBB"
+      ],
+      "me": "b2b2b2b2",
+      "now_ms": 1796029200000,
+      "handoff_on": true,
+      "offer": null
+    },
+    {
+      "name": "a stamp far in the future is ignored",
+      "conversations": [
+        "CONVAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "me": "a1a1a1a1",
+      "now_ms": 1796029200000,
+      "handoff_on": true,
+      "offer": null
+    }
+  ],
+  "merge": {
+    "left": [
+      {
+        "at": "001796029200000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "user",
+        "via": "voice",
+        "text": "what should I cook tonight",
+        "speaker": null
+      },
+      {
+        "at": "001796029204000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "assistant",
+        "via": "voice",
+        "text": "How about a lentil soup?",
+        "speaker": "c3c3c3c3"
+      }
+    ],
+    "right": [
+      {
+        "at": "001796029200000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "user",
+        "via": "voice",
+        "text": "what should I cook tonight",
+        "speaker": null
+      },
+      {
+        "at": "001796029260000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "user",
+        "via": "typed",
+        "text": "make it spicy",
+        "speaker": null
+      },
+      {
+        "at": "001796029263000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "assistant",
+        "via": "typed",
+        "text": "Add chilli and cumin.",
+        "speaker": null
+      }
+    ],
+    "merged": [
+      {
+        "at": "001796029200000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "user",
+        "via": "voice",
+        "text": "what should I cook tonight",
+        "speaker": null
+      },
+      {
+        "at": "001796029204000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "assistant",
+        "via": "voice",
+        "text": "How about a lentil soup?",
+        "speaker": "c3c3c3c3"
+      },
+      {
+        "at": "001796029260000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "user",
+        "via": "typed",
+        "text": "make it spicy",
+        "speaker": null
+      },
+      {
+        "at": "001796029263000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "assistant",
+        "via": "typed",
+        "text": "Add chilli and cumin.",
+        "speaker": null
+      }
+    ],
+    "symmetric": true
+  },
+  "speaker": [
+    {
+      "name": "voice on the phone: the phone speaks",
+      "user_turn": {
+        "at": "001796029200000-0000-c3c3c3c3",
+        "device": "c3c3c3c3",
+        "role": "user",
+        "via": "voice",
+        "text": "what should I cook tonight",
+        "speaker": null
+      },
+      "speaker": "c3c3c3c3"
+    },
+    {
+      "name": "typed on the PC: nobody speaks",
+      "user_turn": {
+        "at": "001796029260000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "user",
+        "via": "typed",
+        "text": "make it spicy",
+        "speaker": null
+      },
+      "speaker": null
+    },
+    {
+      "name": "continued on the PC by voice: only the PC speaks",
+      "user_turn": {
+        "at": "001796029290000-0000-a1a1a1a1",
+        "device": "a1a1a1a1",
+        "role": "user",
+        "via": "voice",
+        "text": "and for dessert",
+        "speaker": null
+      },
+      "speaker": "a1a1a1a1"
+    }
+  ],
+  "never": [
+    "a device starts listening because another device was pressed",
+    "a device speaks a reply to a turn it was not pressed for",
+    "a conversation leaves the paired devices",
+    "audio is stored or synced"
+  ],
+  "sync_message": {
+    "t": "conv",
+    "conversations": [
+      {
+        "id": "CONVAAAAAAAAAAAAAAAAAAAAAA",
+        "started": "001796029200000-0000-c3c3c3c3",
+        "updated": "001796029204000-0000-c3c3c3c3",
+        "turns": [
+          {
+            "at": "001796029200000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "user",
+            "via": "voice",
+            "text": "what should I cook tonight",
+            "speaker": null
+          },
+          {
+            "at": "001796029204000-0000-c3c3c3c3",
+            "device": "c3c3c3c3",
+            "role": "assistant",
+            "via": "voice",
+            "text": "How about a lentil soup?",
+            "speaker": "c3c3c3c3"
+          }
+        ]
+      }
+    ]
+  }
+}

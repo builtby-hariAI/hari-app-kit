@@ -1,0 +1,835 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 1 (instant answers). For package S05 (the 60 phrases), S10, S13 and S14 (v3_added). All content is made up. \"now\" is local time on the device.",
+  "assistant_spec": 3,
+  "package": "S05",
+  "now_local": "2026-11-30T09:00:00",
+  "max_len": 120,
+  "budget_ms": 50,
+  "confirm_window_ms": 60000,
+  "assistant_name": "sunny",
+  "intents": {
+    "time": null,
+    "date": null,
+    "math": null,
+    "units": null,
+    "help": null,
+    "yes": null,
+    "no": null,
+    "timer_set": "set_timer",
+    "timer_list": "list_timers",
+    "timer_cancel": "cancel_timer",
+    "open_app": "open_app",
+    "open_site": "open_url",
+    "stats": "system_stats",
+    "game_on": "set_game_mode",
+    "game_off": "set_game_mode",
+    "game_status": "game_mode",
+    "undo": "undo_action",
+    "memory_list": "list_memory",
+    "memory_forget": "forget",
+    "alarm_set": "set_alarm",
+    "volume": "set_volume",
+    "media": "media_key"
+  },
+  "phrases": [
+    {
+      "say": "what time is it",
+      "intent": "time"
+    },
+    {
+      "say": "what's the time",
+      "intent": "time"
+    },
+    {
+      "say": "time",
+      "intent": "time"
+    },
+    {
+      "say": "tell me the time",
+      "intent": "time"
+    },
+    {
+      "say": "Got the time?",
+      "intent": "time"
+    },
+    {
+      "say": "what's the date",
+      "intent": "date"
+    },
+    {
+      "say": "what's today's date",
+      "intent": "date"
+    },
+    {
+      "say": "what day is it",
+      "intent": "date"
+    },
+    {
+      "say": "what is today",
+      "intent": "date"
+    },
+    {
+      "say": "date today",
+      "intent": "date"
+    },
+    {
+      "say": "what's 12 times 12",
+      "intent": "math",
+      "args": {
+        "value": 144
+      }
+    },
+    {
+      "say": "17 + 25",
+      "intent": "math",
+      "args": {
+        "value": 42
+      }
+    },
+    {
+      "say": "calculate 15 percent of 240",
+      "intent": "math",
+      "args": {
+        "value": 36
+      }
+    },
+    {
+      "say": "what is 2 to the power of 10",
+      "intent": "math",
+      "args": {
+        "value": 1024
+      }
+    },
+    {
+      "say": "what is the square root of 144",
+      "intent": "math",
+      "args": {
+        "value": 12
+      }
+    },
+    {
+      "say": "how much is 1,200 divided by 8",
+      "intent": "math",
+      "args": {
+        "value": 150
+      }
+    },
+    {
+      "say": "(3 + 4) * 5",
+      "intent": "math",
+      "args": {
+        "value": 35
+      }
+    },
+    {
+      "say": "what is 9 squared",
+      "intent": "math",
+      "args": {
+        "value": 81
+      }
+    },
+    {
+      "say": "convert 10 km to miles",
+      "intent": "units",
+      "args": {
+        "value": 10,
+        "from": "km",
+        "to": "miles",
+        "result": 6.213711922
+      }
+    },
+    {
+      "say": "how many grams in a pound",
+      "intent": "units",
+      "args": {
+        "value": 1,
+        "from": "pound",
+        "to": "grams",
+        "result": 453.59237
+      }
+    },
+    {
+      "say": "what is 100 f in c",
+      "intent": "units",
+      "args": {
+        "value": 100,
+        "from": "f",
+        "to": "c",
+        "result": 37.77777778
+      }
+    },
+    {
+      "say": "5 feet in cm",
+      "intent": "units",
+      "args": {
+        "value": 5,
+        "from": "feet",
+        "to": "cm",
+        "result": 152.4
+      }
+    },
+    {
+      "say": "how many ml in 2 cups",
+      "intent": "units",
+      "args": {
+        "value": 2,
+        "from": "cups",
+        "to": "ml",
+        "result": 473.176473
+      }
+    },
+    {
+      "say": "convert 72 fahrenheit to celsius",
+      "intent": "units",
+      "args": {
+        "value": 72,
+        "from": "fahrenheit",
+        "to": "celsius",
+        "result": 22.22222222
+      }
+    },
+    {
+      "say": "set a timer for 10 minutes",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 600,
+        "label": ""
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 600
+        }
+      }
+    },
+    {
+      "say": "set a 5 minute timer",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 300,
+        "label": ""
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 300
+        }
+      }
+    },
+    {
+      "say": "timer for 30 seconds",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 30,
+        "label": ""
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 30
+        }
+      }
+    },
+    {
+      "say": "start a timer for an hour and a half",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 5400,
+        "label": ""
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 5400
+        }
+      }
+    },
+    {
+      "say": "set a timer for 20 minutes called pasta",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 1200,
+        "label": "pasta"
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 1200,
+          "label": "pasta"
+        }
+      }
+    },
+    {
+      "say": "timer 45 seconds",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 45,
+        "label": ""
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 45
+        }
+      }
+    },
+    {
+      "say": "remind me in 15 minutes to stretch",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 900,
+        "label": "stretch",
+        "reminder": true
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 900,
+          "label": "stretch"
+        }
+      }
+    },
+    {
+      "say": "remind me to call the dentist in 2 hours",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 7200,
+        "label": "call the dentist",
+        "reminder": true
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 7200,
+          "label": "call the dentist"
+        }
+      }
+    },
+    {
+      "say": "set a reminder for 10 minutes to check the oven",
+      "intent": "timer_set",
+      "args": {
+        "seconds": 600,
+        "label": "check the oven",
+        "reminder": true
+      },
+      "tool": {
+        "name": "set_timer",
+        "input": {
+          "seconds": 600,
+          "label": "check the oven"
+        }
+      }
+    },
+    {
+      "say": "show my timers",
+      "intent": "timer_list",
+      "tool": {
+        "name": "list_timers",
+        "input": {}
+      }
+    },
+    {
+      "say": "do i have any timers",
+      "intent": "timer_list",
+      "tool": {
+        "name": "list_timers",
+        "input": {}
+      }
+    },
+    {
+      "say": "how much time is left",
+      "intent": "timer_list",
+      "tool": {
+        "name": "list_timers",
+        "input": {}
+      }
+    },
+    {
+      "say": "what timers do i have",
+      "intent": "timer_list",
+      "tool": {
+        "name": "list_timers",
+        "input": {}
+      }
+    },
+    {
+      "say": "cancel the timer",
+      "intent": "timer_cancel",
+      "args": {
+        "label": "",
+        "all": false
+      },
+      "tool": {
+        "name": "cancel_timer",
+        "input": null
+      }
+    },
+    {
+      "say": "cancel all timers",
+      "intent": "timer_cancel",
+      "args": {
+        "label": "",
+        "all": true
+      },
+      "tool": {
+        "name": "cancel_timer",
+        "input": null
+      }
+    },
+    {
+      "say": "stop the timer called pasta",
+      "intent": "timer_cancel",
+      "args": {
+        "label": "pasta",
+        "all": false
+      },
+      "tool": {
+        "name": "cancel_timer",
+        "input": null
+      }
+    },
+    {
+      "say": "open spotify",
+      "intent": "open_app",
+      "args": {
+        "name": "spotify"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_app",
+        "input": {
+          "name": "spotify"
+        }
+      }
+    },
+    {
+      "say": "launch notepad",
+      "intent": "open_app",
+      "args": {
+        "name": "notepad"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_app",
+        "input": {
+          "name": "notepad"
+        }
+      }
+    },
+    {
+      "say": "could you open the calculator app",
+      "intent": "open_app",
+      "args": {
+        "name": "calculator"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_app",
+        "input": {
+          "name": "calculator"
+        }
+      }
+    },
+    {
+      "say": "start steam",
+      "intent": "open_app",
+      "args": {
+        "name": "steam"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_app",
+        "input": {
+          "name": "steam"
+        }
+      }
+    },
+    {
+      "say": "open youtube",
+      "intent": "open_site",
+      "args": {
+        "site": "youtube",
+        "url": "https://www.youtube.com"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_url",
+        "input": {
+          "url": "https://www.youtube.com"
+        }
+      }
+    },
+    {
+      "say": "go to github",
+      "intent": "open_site",
+      "args": {
+        "site": "github",
+        "url": "https://github.com"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_url",
+        "input": {
+          "url": "https://github.com"
+        }
+      }
+    },
+    {
+      "say": "open example.org",
+      "intent": "open_site",
+      "args": {
+        "site": "example.org",
+        "url": "https://example.org"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_url",
+        "input": {
+          "url": "https://example.org"
+        }
+      }
+    },
+    {
+      "say": "take me to wikipedia",
+      "intent": "open_site",
+      "args": {
+        "site": "wikipedia",
+        "url": "https://www.wikipedia.org"
+      },
+      "confirm_first": true,
+      "tool": {
+        "name": "open_url",
+        "input": {
+          "url": "https://www.wikipedia.org"
+        }
+      }
+    },
+    {
+      "say": "how is my pc doing",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "system stats",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "cpu temp",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "how hot is my gpu",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "how much ram am i using",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "check my temps",
+      "intent": "stats",
+      "tool": {
+        "name": "system_stats",
+        "input": {}
+      }
+    },
+    {
+      "say": "turn on game mode",
+      "intent": "game_on",
+      "tool": {
+        "name": "set_game_mode",
+        "input": {
+          "active": true
+        }
+      }
+    },
+    {
+      "say": "game mode off",
+      "intent": "game_off",
+      "tool": {
+        "name": "set_game_mode",
+        "input": {
+          "active": false
+        }
+      }
+    },
+    {
+      "say": "is game mode on",
+      "intent": "game_status",
+      "tool": {
+        "name": "game_mode",
+        "input": {}
+      }
+    },
+    {
+      "say": "what can you do",
+      "intent": "help"
+    },
+    {
+      "say": "undo that",
+      "intent": "undo",
+      "tool": {
+        "name": "undo_action",
+        "input": null
+      }
+    },
+    {
+      "say": "help",
+      "intent": "help"
+    }
+  ],
+  "with_name": [
+    {
+      "say": "hey sunny what time is it",
+      "same_as": "what time is it",
+      "intent": "time"
+    },
+    {
+      "say": "sunny, set a timer for 10 minutes",
+      "same_as": "set a timer for 10 minutes",
+      "intent": "timer_set"
+    },
+    {
+      "say": "ok sunny open spotify",
+      "same_as": "open spotify",
+      "intent": "open_app"
+    },
+    {
+      "say": "sunny what's 12 times 12",
+      "same_as": "what's 12 times 12",
+      "intent": "math"
+    }
+  ],
+  "bare_yes_no": {
+    "note": "yes and no only match while a confirm is pending (60 s). With nothing pending they fall through to the brain.",
+    "yes": [
+      "yes",
+      "yeah",
+      "go ahead",
+      "do it"
+    ],
+    "no": [
+      "no",
+      "nope",
+      "never mind",
+      "cancel"
+    ]
+  },
+  "fall_through": [
+    "what time does the pharmacy close",
+    "tell me a story about time",
+    "what is the date of the next eclipse",
+    "what is 5",
+    "what is love",
+    "convert this file to pdf",
+    "how many people live in a city",
+    "open the door for my sister",
+    "open a new document about budgets",
+    "open my email and reply to the last one",
+    "set the mood",
+    "remind me why the sky is blue",
+    "timer",
+    "cancel my subscription",
+    "how is my day looking",
+    "game mode is a funny name",
+    "help me write a letter to my landlord",
+    "undo the changes in my essay",
+    "go to sleep",
+    "what do you think about open source",
+    "yes",
+    "no",
+    "",
+    "12",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "v3_added": [
+    {
+      "say": "what do you know about me",
+      "intent": "memory_list",
+      "args": {},
+      "tool": {
+        "name": "list_memory",
+        "input": {}
+      },
+      "package": "S10"
+    },
+    {
+      "say": "what do you remember about my work",
+      "intent": "memory_list",
+      "args": {
+        "group": "work"
+      },
+      "tool": {
+        "name": "list_memory",
+        "input": {
+          "group": "work"
+        }
+      },
+      "package": "S10"
+    },
+    {
+      "say": "what have you saved about me",
+      "intent": "memory_list",
+      "args": {},
+      "tool": {
+        "name": "list_memory",
+        "input": {}
+      },
+      "package": "S10"
+    },
+    {
+      "say": "forget that",
+      "intent": "memory_forget",
+      "args": {
+        "query": ""
+      },
+      "tool": {
+        "name": "forget",
+        "input": null
+      },
+      "package": "S10"
+    },
+    {
+      "say": "forget that i like oat milk",
+      "intent": "memory_forget",
+      "args": {
+        "query": "i like oat milk"
+      },
+      "tool": {
+        "name": "forget",
+        "input": null
+      },
+      "package": "S10"
+    },
+    {
+      "say": "don't remember that",
+      "intent": "memory_forget",
+      "args": {
+        "query": ""
+      },
+      "tool": {
+        "name": "forget",
+        "input": null
+      },
+      "package": "S10"
+    },
+    {
+      "say": "set an alarm for 7 am",
+      "intent": "alarm_set",
+      "args": {
+        "time": "07:00"
+      },
+      "tool": {
+        "name": "set_alarm",
+        "input": {
+          "time": "07:00"
+        }
+      },
+      "package": "S13"
+    },
+    {
+      "say": "alarm at 6:30",
+      "intent": "alarm_set",
+      "args": {
+        "time": "06:30"
+      },
+      "tool": {
+        "name": "set_alarm",
+        "input": {
+          "time": "06:30"
+        }
+      },
+      "package": "S13"
+    },
+    {
+      "say": "volume up",
+      "intent": "volume",
+      "args": {
+        "step": 1
+      },
+      "tool": {
+        "name": "set_volume",
+        "input": {
+          "step": 1
+        }
+      },
+      "package": "S14"
+    },
+    {
+      "say": "set the volume to 30",
+      "intent": "volume",
+      "args": {
+        "level": 30
+      },
+      "tool": {
+        "name": "set_volume",
+        "input": {
+          "level": 30
+        }
+      },
+      "package": "S14"
+    },
+    {
+      "say": "mute",
+      "intent": "volume",
+      "args": {
+        "mute": true
+      },
+      "tool": {
+        "name": "set_volume",
+        "input": {
+          "mute": true
+        }
+      },
+      "package": "S14"
+    },
+    {
+      "say": "pause the music",
+      "intent": "media",
+      "args": {
+        "key": "play_pause"
+      },
+      "tool": {
+        "name": "media_key",
+        "input": {
+          "key": "play_pause"
+        }
+      },
+      "package": "S14"
+    },
+    {
+      "say": "next song",
+      "intent": "media",
+      "args": {
+        "key": "next"
+      },
+      "tool": {
+        "name": "media_key",
+        "input": {
+          "key": "next"
+        }
+      },
+      "package": "S14"
+    }
+  ]
+}

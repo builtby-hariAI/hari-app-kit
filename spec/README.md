@@ -16,9 +16,11 @@ Rule: a change to anything here is its own commit, and the fixtures change in th
 | [persona.md](persona.md) | The private personality profile file. |
 | [additions.md](additions.md) | Spec additions and proposals: `caps`, `brain-*`, tombstones, `deletesHeld`, `wipe`/`unpair`, hub control endpoints, persona sync, spec 2 ideas. |
 | [nearby.md](nearby.md) | Nearby share: LocalSend v2 wire format, discovery, accept prompt, limits (package `packages/nearby`). |
+| [assistant-v3.md](assistant-v3.md) | **Assistant spec v3**: instant answers, tool manifest (with the MCP tool list for Claude), memory v3, persona layers, device actions, handoff, voice events. Fixtures in `fixtures/assistant-v3/`, one per package. No wake word anywhere. |
 | [messages.schema.json](messages.schema.json) | JSON Schemas for every protocol message and local API body. |
 | [fixtures/](fixtures/) | Golden files, all JSON. |
 | [test/spec.test.js](test/spec.test.js) | `node --test spec/test/spec.test.js` loads every fixture and checks it. |
+| [test/assistant-v3.test.js](test/assistant-v3.test.js) | Checks every v3 fixture against [test/ref-v3.js](test/ref-v3.js), the v3 reference rules. |
 | [test/ref.js](test/ref.js) | Small reference implementation of the rules, written from the spec text. |
 | [tools/gen-handshake-fixture.js](tools/gen-handshake-fixture.js) | Regenerates the handshake fixture from the real sync crypto code. |
 

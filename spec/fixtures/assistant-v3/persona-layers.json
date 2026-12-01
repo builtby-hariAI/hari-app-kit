@@ -1,0 +1,844 @@
+{
+  "$comment": "Built by Hari - MIT License. Assistant spec v3, section 4 (persona layers). For S11 (Node) and S16 (Swift). All content is made up.",
+  "assistant_spec": 3,
+  "package": "S11",
+  "caps": {
+    "base": 800,
+    "pack": 2000,
+    "profile": 4000,
+    "total": 6000
+  },
+  "default": {
+    "base": "You are {{assistant}}, a personal assistant that runs on the devices of {{name}}. Answer plainly. Say when you do not know.",
+    "tone": "Tone: friendly, no roasts."
+  },
+  "layer_order": [
+    "default",
+    "pack or default-tone",
+    "profile",
+    "safety"
+  ],
+  "packs": {
+    "valid": [
+      {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      {
+        "pack": 1,
+        "id": "dry-wit",
+        "name": "Juno",
+        "tone": "custom",
+        "tone_text": "Dry and brief, like a tired librarian",
+        "roast": true
+      }
+    ],
+    "file_name": "persona-pack.json",
+    "export": [
+      {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        },
+        "text": "{\n  \"author\": \"Example Author\",\n  \"donts\": [\n    \"Do not use slang.\"\n  ],\n  \"dos\": [\n    \"Give the answer first.\",\n    \"Offer one next step.\"\n  ],\n  \"greeting\": \"Hello, what do you need?\",\n  \"id\": \"sunny-calm\",\n  \"licence\": \"CC0-1.0\",\n  \"name\": \"Sunny\",\n  \"pack\": 1,\n  \"roast\": false,\n  \"tone\": \"calm\",\n  \"voice\": {\n    \"hint\": \"warm, low\",\n    \"pitch\": 1,\n    \"rate\": 0.95\n  }\n}\n"
+      }
+    ],
+    "pack_text": [
+      {
+        "id": "sunny-calm",
+        "text": "Tone: calm, no roasts.\nDo:\n- Give the answer first.\n- Offer one next step.\nDon't:\n- Do not use slang."
+      },
+      {
+        "id": "dry-wit",
+        "text": "Tone: Dry and brief, like a tired librarian, light roast allowed."
+      }
+    ]
+  },
+  "refused": [
+    {
+      "why": "a fact line",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step.",
+          "- Lives in Fernhollow (source: owner, date: 2026-09-01)"
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "a pack must not hold a fact line"
+    },
+    {
+      "why": "a fact line without the dash",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang.",
+          "Allergic to peanuts (source: owner, date: 2026-06-10)"
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "a pack must not hold a fact line"
+    },
+    {
+      "why": "an email address",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Write to mira@example.org",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "a pack must not hold contact details"
+    },
+    {
+      "why": "a phone number",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step.",
+          "Call 555 010 0199 when unsure"
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "a pack must not hold contact details"
+    },
+    {
+      "why": "a secret",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step.",
+          "Use password: hunter2"
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "a pack must not hold a secret"
+    },
+    {
+      "why": "an unknown field",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0",
+        "facts": [
+          "Lives in Fernhollow"
+        ]
+      },
+      "error": "unknown field: facts"
+    },
+    {
+      "why": "a memory field",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0",
+        "memory": []
+      },
+      "error": "unknown field: memory"
+    },
+    {
+      "why": "tone_text without custom",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0",
+        "tone_text": "Loud"
+      },
+      "error": "tone_text only with tone custom"
+    },
+    {
+      "why": "a name with markup",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "<b>Sunny</b>",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Give the answer first.",
+          "Offer one next step."
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "bad name"
+    },
+    {
+      "why": "too many lines",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "Rule 0",
+          "Rule 1",
+          "Rule 2",
+          "Rule 3",
+          "Rule 4",
+          "Rule 5",
+          "Rule 6",
+          "Rule 7",
+          "Rule 8",
+          "Rule 9",
+          "Rule 10",
+          "Rule 11",
+          "Rule 12"
+        ],
+        "donts": [
+          "Do not use slang."
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "bad dos"
+    },
+    {
+      "why": "text over the cap",
+      "pack": {
+        "pack": 1,
+        "id": "sunny-calm",
+        "name": "Sunny",
+        "tone": "calm",
+        "roast": false,
+        "voice": {
+          "rate": 0.95,
+          "pitch": 1,
+          "hint": "warm, low"
+        },
+        "dos": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        "donts": [
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+        ],
+        "greeting": "Hello, what do you need?",
+        "author": "Example Author",
+        "licence": "CC0-1.0"
+      },
+      "error": "pack text over the cap"
+    }
+  ],
+  "compile": [
+    {
+      "name": "default only",
+      "input": {},
+      "expect": {
+        "layers": [
+          "default",
+          "default-tone",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          26,
+          0
+        ],
+        "dropped": [],
+        "total": 149
+      }
+    },
+    {
+      "name": "pack replaces the default tone",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        }
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          101,
+          0
+        ],
+        "dropped": [],
+        "total": 224
+      }
+    },
+    {
+      "name": "profile on the hub, local brain",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        },
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "Short sentences. British spelling."
+          },
+          {
+            "name": "People",
+            "status": "approved",
+            "body": "Mira is the sister. Tomas is a colleague."
+          },
+          {
+            "name": "Boundaries",
+            "status": "pending",
+            "body": "Not approved yet."
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "Chess, tea, lighthouses."
+          }
+        ],
+        "brain": "local"
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "profile",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          101,
+          140,
+          0
+        ],
+        "dropped": [],
+        "total": 364
+      }
+    },
+    {
+      "name": "cloud brain drops People",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        },
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "Short sentences. British spelling."
+          },
+          {
+            "name": "People",
+            "status": "approved",
+            "body": "Mira is the sister. Tomas is a colleague."
+          },
+          {
+            "name": "Boundaries",
+            "status": "pending",
+            "body": "Not approved yet."
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "Chess, tea, lighthouses."
+          }
+        ],
+        "brain": "cloud"
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "profile",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          101,
+          87,
+          0
+        ],
+        "dropped": [
+          {
+            "name": "People",
+            "why": "cloud"
+          }
+        ],
+        "total": 311
+      }
+    },
+    {
+      "name": "cloud brain with share people on",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        },
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "Short sentences. British spelling."
+          },
+          {
+            "name": "People",
+            "status": "approved",
+            "body": "Mira is the sister. Tomas is a colleague."
+          },
+          {
+            "name": "Boundaries",
+            "status": "pending",
+            "body": "Not approved yet."
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "Chess, tea, lighthouses."
+          }
+        ],
+        "brain": "cloud",
+        "share_people": true
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "profile",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          101,
+          140,
+          0
+        ],
+        "dropped": [],
+        "total": 364
+      }
+    },
+    {
+      "name": "satellite never has the profile",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "sunny-calm",
+          "name": "Sunny",
+          "tone": "calm",
+          "roast": false,
+          "voice": {
+            "rate": 0.95,
+            "pitch": 1,
+            "hint": "warm, low"
+          },
+          "dos": [
+            "Give the answer first.",
+            "Offer one next step."
+          ],
+          "donts": [
+            "Do not use slang."
+          ],
+          "greeting": "Hello, what do you need?",
+          "author": "Example Author",
+          "licence": "CC0-1.0"
+        },
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "Short sentences. British spelling."
+          },
+          {
+            "name": "People",
+            "status": "approved",
+            "body": "Mira is the sister. Tomas is a colleague."
+          },
+          {
+            "name": "Boundaries",
+            "status": "pending",
+            "body": "Not approved yet."
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "Chess, tea, lighthouses."
+          }
+        ],
+        "on_hub": false
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          101,
+          0
+        ],
+        "dropped": [],
+        "total": 224
+      }
+    },
+    {
+      "name": "profile over the cap drops whole sections from the end",
+      "input": {
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "name": "Routine",
+            "status": "approved",
+            "body": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ]
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "default-tone",
+          "profile",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          26,
+          3729,
+          0
+        ],
+        "dropped": [
+          {
+            "name": "Routine",
+            "why": "cap"
+          }
+        ],
+        "total": 3878
+      }
+    },
+    {
+      "name": "first section alone over the cap is cut",
+      "input": {
+        "pack": {
+          "pack": 1,
+          "id": "dry-wit",
+          "name": "Juno",
+          "tone": "custom",
+          "tone_text": "Dry and brief, like a tired librarian",
+          "roast": true
+        },
+        "sections": [
+          {
+            "name": "How I talk",
+            "status": "approved",
+            "body": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          {
+            "name": "Interests",
+            "status": "approved",
+            "body": "short"
+          }
+        ]
+      },
+      "expect": {
+        "layers": [
+          "default",
+          "pack",
+          "profile",
+          "safety"
+        ],
+        "sizes": [
+          123,
+          65,
+          4000,
+          0
+        ],
+        "dropped": [
+          {
+            "name": "How I talk",
+            "why": "cut"
+          },
+          {
+            "name": "Interests",
+            "why": "cap"
+          }
+        ],
+        "total": 4188
+      }
+    }
+  ]
+}
