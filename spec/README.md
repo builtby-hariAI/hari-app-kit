@@ -14,6 +14,7 @@ Rule: a change to anything here is its own commit, and the fixtures change in th
 | [device-roles.md](device-roles.md) | Hub and satellite, plug-and-play with partial setups. |
 | [home-brain.md](home-brain.md) | Request and stream protocol so a phone can use another device's model. |
 | [persona.md](persona.md) | The private personality profile file. |
+| [additions.md](additions.md) | Spec additions and proposals: `caps`, `brain-*`, tombstones, `deletesHeld`, `wipe`/`unpair`, hub control endpoints, persona sync, spec 2 ideas. |
 | [nearby.md](nearby.md) | Nearby share: LocalSend v2 wire format, discovery, accept prompt, limits (package `packages/nearby`). |
 | [messages.schema.json](messages.schema.json) | JSON Schemas for every protocol message and local API body. |
 | [fixtures/](fixtures/) | Golden files, all JSON. |

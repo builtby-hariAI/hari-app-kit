@@ -1,11 +1,18 @@
 {
-  "name": "@hari/face",
+  "name": "@builtbyhari/face",
   "version": "0.1.0",
   "description": "<hari-face>: dependency-free robot face custom element (SVG + CSS). Local only.",
+  "author": "Built by Hari",
+  "license": "MIT",
   "type": "module",
   "main": "face.js",
-  "files": ["face.js", "face-core.js", "SWIFT-PORT.md"],
-  "scripts": { "test": "node --test \"test/*.test.js\"" },
-  "license": "UNLICENSED",
+  "files": [
+    "face.js",
+    "face-core.js",
+    "SWIFT-PORT.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
   "private": true
 }

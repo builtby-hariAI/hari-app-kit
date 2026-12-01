@@ -17,7 +17,7 @@ Fixture: `fixtures/device-roles.json`. Message: `caps` / `caps-r` in [messages.s
 
 ## Sensitive data placement
 
-- The **personality profile** ([persona.md](persona.md)), history and `actions.log` live on the hub only and never sync. When a satellite needs the persona in a prompt, it asks the hub's home brain with `use_persona: true`; the text stays on the hub.
+- The **personality profile** ([persona.md](persona.md)), history and `actions.log` live on the hub. History and `actions.log` never sync. The profile syncs **only if the owner opted in** (`"sync": true` in `personality.meta.json`, default false). When a satellite needs the persona in a prompt and has no synced copy, it asks the hub's home brain with `use_persona: true`; the text stays on the hub.
 - `memory.md`, notes and allowlisted settings sync as in [sync-protocol.md](sync-protocol.md). A satellite may keep a read cache of them.
 - **Unpair or wipe:** unpairing a satellite deletes its pair key on the hub; its synced copy is removed from the satellite the next time it opens (it cannot authenticate any more), and the user can also "Remove data from this device" locally. A lost phone is cut off by unpairing from the hub.
 

@@ -8,17 +8,17 @@ An app does not depend on the kit over the network. It **vendors** a tagged kit 
 In a checkout of `hari-app-kit`, check out a tag (or the commit you want) with a clean tree:
 
 ```powershell
-git -C C:\Developer\Projects\hari-app-kit checkout v0.3.0
+git -C G:\Developer\Projects\hari-app-kit checkout v0.3.0
 ```
 
 ## 2. Copy the packages you need
 
 ```powershell
-C:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target C:\Developer\Projects\my-app `
+G:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target G:\Developer\Projects\my-app `
   -Packages ui,updater,local-api-base -Spec
 ```
 
-- `-Packages` takes folder names from `packages/` (`ui`, `updater`, `local-api-base`, `nearby`, `face`, `brand`, `electron-builder-base`). Add `-Spec` for the formats and fixtures.
+- `-Packages` takes folder names from `packages/` (`ui`, `updater`, `local-api-base`, `nearby`, `face`, `brand`, `electron-builder-base`, `persist`, `setup`; `usb` and `e2e` are tools, not vendored). Add `-Spec` for the formats and fixtures.
 - Only tracked files are copied. Old copies of the same folders are replaced, nothing else in the app is touched.
 - `vendor/hari-app-kit/KIT-VERSION.json` records the commit, tag, packages and date. Commit that file with the copy.
 - `-WhatIf` shows what would happen. A dirty kit checkout is refused (the recorded commit would be a lie) unless `-Force`.
@@ -28,10 +28,28 @@ C:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target C:\Developer\
 Point `package.json` at the vendored copy, for example:
 
 ```json
-"dependencies": { "@builtby-hari/updater": "file:vendor/hari-app-kit/packages/updater" }
+"dependencies": { "@builtbyhari/updater": "file:vendor/hari-app-kit/packages/updater" }
 ```
 
+All packages share one npm scope, `@builtbyhari/*` (`brand`, `electron-builder-base`, `e2e`, `face`, `local-api-base`, `nearby`, `persist`, `setup`, `ui`, `updater`, `usb`). Main-process packages (`updater`, `local-api-base`, `nearby`) are CommonJS; renderer packages (`ui`, `face`, `brand`) are ES modules.
+
+**Updates in an app:** the updater and the UI speak the same words. States: `idle`, `checking`, `none`, `downloading`, `ready`, `paused`, `error`. Channels: `stable`, `beta`. In the main process:
+
+```js
+const { createUpdater, createUpdatesApi } = require('@builtbyhari/updater');
+const updater = createUpdater({ ...updateConfig, currentVersion: app.getVersion(), keysFile: path.join(userData, 'update-keys.json') });
+const updates = createUpdatesApi(updater); // getState(), check(), onChange(cb), getChannel(), setChannel('stable' | 'beta')
+```
+
+Expose `updates` to the renderer as `api.updates` (see `packages/ui/API.md`) and forward the UI's channel choice with `updates.setChannel`. An `'error'` event can never throw unhandled: the updater always has a default listener (log, state `error`). Local API: `createLocalApi({ appName, dataDir, writeEnabled })` answers `GET /v1` with the spec shape and has `rotateToken()`.
+
 Browser code links the files directly, for example `vendor/hari-app-kit/packages/ui/theme/hari-signature.css`. The README table lists what each package does and how to call it.
+
+**Storage and setup:** use `@builtbyhari/persist` for every file the app must not lose (atomic write, .bak recovery, journal; see its ADOPTION.md). Use `@builtbyhari/setup` for the setup profile and `decide()`: Game Mode pause and light hold only the device's local AI, Claude-routed and hub chat continue; an imported setup that changes role, hub, transports or sync needs the pairing-key HMAC and an explicit confirm.
+
+**Release gates:** `HARI_UPDATE_APP_ID` (owner/repo) must be set when signing: manifests are bound to the app and channel. `scripts/release-mac.sh` also checks that SUPublicEDKey in the built app equals the Sparkle signing key, that CFBundleVersion is greater than every build in the appcast, and keeps entitlements (`--entitlements FILE`).
+
+**Nearby:** HTTPS only (an announced "http" is never followed), strict Content-Length, `stop()` cuts everything, `cancel(sessionId)` aborts an incoming transfer, `parseAddress` handles IPv6 and bad ports.
 
 ## 4. Update later
 

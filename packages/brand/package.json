@@ -1,8 +1,10 @@
 {
-  "name": "@hari/brand",
+  "name": "@builtbyhari/brand",
+  "version": "0.1.0",
+  "author": "Built by Hari",
+  "license": "MIT",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
   "scripts": {
     "build": "electron scripts/render.cjs && node scripts/build.mjs"
   }
