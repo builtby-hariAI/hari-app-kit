@@ -42,9 +42,9 @@ The rules for models:
 
 1. **Bundle none by default.** The template ships with no speech or language model.
 2. **Download on request.** Fetch a model when the user asks for it, not inside your installer.
-3. **Show the licence first.** Before the download starts, show the model's name, its licence and any use limits. The user must say yes. The kit does not have this screen yet. Build it before you add a model download.
+3. **Show the licence first.** Before the download starts, show the model's name, its licence and any use limits. The user must say yes. The kit has no such screen and no model downloader (the template ships no models). If you add a model download, build this screen first.
 4. **Say so in About.** Name each downloaded model and its licence.
-5. **Keep a notice file.** List every model and asset you ship or download in `THIRD-PARTY-NOTICES.txt` in your app. The kit does not have one yet. Create it when you add the first asset.
+5. **Keep a notice file.** List every model and asset you ship or download in `THIRD-PARTY-NOTICES.txt` in your app. The kit does not generate this file and the template ships no such file. Write it by hand when you add the first asset.
 
 Voices and faces count too. A voice cloned from a real person, or artwork you do not own, is not yours to ship.
 

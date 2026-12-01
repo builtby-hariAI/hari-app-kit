@@ -34,7 +34,6 @@ To let it chat, install Claude Code and log in once (`claude` in a terminal). Th
 | Local model, Hub | `providers/local-model.js`, `providers/hub.js` | Stubs. Off until you plug in a function |
 | Memory | `src/core/memory.js` | Proposes first. Saves only after you say yes |
 | Tools | `src/core/tools.js`, `tools-builtin.js` | `time`, `notes` (undoable), `open_url` (asks first) |
-| Voice | `src/core/voice.js` | Push-to-talk plug-in point for speech-to-text, text-to-speech, wake word |
 | The glue | `src/core/assistant.js` | Slash commands, personality + memory into the prompt |
 | Window | `src/index.html`, `renderer.js`, `app.css` | Chat, Settings, Hari Signature look |
 
@@ -47,11 +46,7 @@ Copy `notesTool` in `src/core/tools-builtin.js`. A tool has a `name`, a `run(arg
 
 Register it in `buildAssistant()` in `src/main.js`.
 
-## 5. Plug in a voice (optional)
-
-`createVoice` in `src/main.js` takes `stt`, `tts` and `wake` objects (shapes are in `src/core/voice.js`). No speech models are bundled, on purpose. Hold the Hold-to-talk button (or Space) to speak. Before you add an engine, check its licence against the rules in [docs/BUILD-YOUR-OWN.md](../docs/BUILD-YOUR-OWN.md).
-
-## 6. Check and ship
+## 5. Check and ship
 
 ```powershell
 npm test                                   # in this folder
@@ -63,4 +58,4 @@ Updates stay off until you paste your own public key into `src/update-config.js`
 
 ## What the assistant will not do on its own
 
-It will not save a memory without asking, will not open a link without asking, and every change a tool makes can be undone. Keep it that way when you add things.
+It never listens on its own: there is no wake word and no always-on mic. Voice, if you add it, is press, hold or tap to talk only. It will not save a memory without asking, will not open a link without asking, and every change a tool makes can be undone. Keep it that way when you add things.

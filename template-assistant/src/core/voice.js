@@ -4,12 +4,12 @@
 // Plug in engines that follow these small interfaces (check each engine's licence first, see docs/BUILD-YOUR-OWN.md):
 //   stt:  { start(): Promise<void>, stop(): Promise<string> }   // record while held, return the text on release
 //   tts:  { speak(text): Promise<void>, stop(): void }
-//   wake: { start(onWake), stop() }                              // optional hands-free engine, OFF by default
 // press() starts listening, release() stops it and sends the text to onText.
-function createVoice({ stt, tts, wake, onText, onState = () => {} } = {}) {
+// Press, hold or tap to talk ONLY. There is no wake word and no always-on listening, by design.
+function createVoice({ stt, tts, onText, onState = () => {} } = {}) {
   let listening = false;
   const self = {
-    available: () => ({ stt: !!stt, tts: !!tts, wake: !!wake }),
+    available: () => ({ stt: !!stt, tts: !!tts }),
     isListening: () => listening,
     async press() {
       if (!stt) { onState('unavailable'); return false; }
@@ -32,11 +32,6 @@ function createVoice({ stt, tts, wake, onText, onState = () => {} } = {}) {
       try { await tts.speak(String(text)); } finally { onState('idle'); }
     },
     stopSpeaking() { if (tts) tts.stop(); },
-    enableWake(on) {
-      if (!wake) return false;
-      if (on) wake.start(() => self.press()); else wake.stop();
-      return true;
-    },
   };
   return self;
 }

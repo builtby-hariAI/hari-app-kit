@@ -53,7 +53,7 @@ async function loadSettings() {
   try { settings = normalize((await readJson(settingsFile)).data); } catch { settings = normalize({}); }
 }
 
-// Plug your own engines in here (nothing is bundled): stt, tts, wake. See src/core/voice.js.
+// Plug your own engines in here (nothing is bundled): stt, tts (press/hold to talk only). See src/core/voice.js.
 function buildVoice() {
   return createVoice({
     onText: async (text) => { if (win) win.webContents.send('voice:text', text); },
