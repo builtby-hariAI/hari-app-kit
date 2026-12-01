@@ -89,7 +89,7 @@ test('fuzz uniquePath: result stays directly inside the save folder and never ov
       assert.equal(path.dirname(p), path.resolve(dir), 'escaped: ' + p + ' for ' + H.brief(name));
       assert.equal(fs.statSync(p).size, 0, 'would overwrite ' + p); // uniquePath reserves the name with an empty file
       if (rng.bool(0.3) && fs.readdirSync(dir).length < 20) fs.writeFileSync(p, 'x'); // make the next collision likely, but keep the folder small
-    }, { minCases: 80 });
+    }, { minCases: 80, cpu: true }); // real file I/O: judge by CPU time, wall-clock stalls under load are not hangs
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -114,10 +114,11 @@ const budgetMs = (def = 1000) => Number(process.env.FUZZ_BUDGET_MS) || def;
 /**
  * Run `body(rng, i)` with fresh seeds until the budget is spent (and at least minCases times).
  * body may return a string describing the input; it is added to a slow-case message.
+ * Option cpu:true measures CPU time instead of wall-clock (for loops that do real file I/O, where OS scheduling under load inflates wall time).
  * A case fails when it throws, or takes longer than maxCaseMs (a hang or a pathological slow path).
  * Failure messages carry the seed; replay with  FUZZ_SEED=<seed> FUZZ_BUDGET_MS=1  (minCases cases starting there).
  */
-async function fuzz(name, body, { budget = budgetMs(), maxCaseMs = Number(process.env.FUZZ_CASE_MS) || 50, minCases = 50, baseSeed } = {}) {
+async function fuzz(name, body, { budget = budgetMs(), maxCaseMs = Number(process.env.FUZZ_CASE_MS) || 50, minCases = 50, baseSeed, cpu = false } = {}) {
   const seed0 = baseSeed ?? (process.env.FUZZ_SEED != null ? Number(process.env.FUZZ_SEED) : hashStr(name));
   const start = Date.now(); const heap0 = process.memoryUsage().heapUsed;
   let i = 0; let slowest = 0;
@@ -125,8 +126,9 @@ async function fuzz(name, body, { budget = budgetMs(), maxCaseMs = Number(proces
     const seed = (seed0 + i) >>> 0;
     let desc = '';
     const once = async () => {
-      const t0 = process.hrtime.bigint();
+      const t0 = process.hrtime.bigint(); const c0 = process.cpuUsage();
       try { desc = await body(new Rng(seed), i); } catch (e) { if (e && typeof e === 'object') e.message = `[${name}] case ${i} seed ${seed}: ${e.message}`; throw e; }
+      if (cpu) { const c = process.cpuUsage(c0); return (c.user + c.system) / 1000; } // CPU time: a descheduled process (CI load) is not a hang, a spinning one is
       return Number(process.hrtime.bigint() - t0) / 1e6;
     };
     let ms = await once();
