@@ -7,3 +7,4 @@ Thumbs.db
 
 # private scan name list
 scripts/scan-names.txt
+scripts/private-names.txt

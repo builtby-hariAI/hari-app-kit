@@ -1,0 +1,12 @@
+# Deliberate fake test values the privacy gate should ignore (see docs/PRIVACY-AND-LICENCES.md).
+# A line is either a piece of the matched text (case-insensitive) or a file pattern (has / or *).
+@example.com
+@evil.example
+tailnet.ts.net
+.t.ts.net
+100.64.0.
+100.100.1.1
+100.101.
+users\\x
+# this test file holds the forbidden-pattern regexes themselves
+spec/test/spec.test.js

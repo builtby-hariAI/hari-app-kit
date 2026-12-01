@@ -15,7 +15,7 @@ const bug = H.bugTest(test);
 const HA = hariAi();
 const t = HA ? test : test.skip;
 const TYPED = new Set([200, 400, 401, 403, 404, 405, 408, 413, 414, 421, 429, 431, 503]);
-const SECRET = 'TOP-SECRET-OUTSIDE-PHONE-DIR';
+const SECRET = 'TOP-SECRET-OUTSIDE-PHONE-DIR'; // scan:allow fake test value
 
 // One raw HTTP exchange on a fresh socket. Resolves {status, body}; status 0 = the server closed without answering.
 function raw(port, text) {

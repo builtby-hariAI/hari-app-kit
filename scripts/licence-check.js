@@ -3,7 +3,8 @@
 // Licence gate (nothing runs on GitHub, so release.ps1 / release-mac.sh call this): walks the PRODUCTION
 // dependency tree of an app (dependencies + non-missing optionalDependencies, resolved like Node does through
 // node_modules) and fails on GPL, AGPL, LGPL, non-commercial, UNLICENSED, or a missing/unknown licence.
-//   node scripts/licence-check.js <app-dir> [--allow scripts/licence-allow.json]
+//   node scripts/licence-check.js <app-dir> [--allow scripts/licence-allow.json] [--npm-ls]
+// --npm-ls takes the package list from `npm ls --omit=dev --all --json` (needs npm on PATH) instead of walking node_modules.
 // The allowlist maps "name" or "name@version" to a reason, for exceptions someone has reviewed, e.g.
 //   { "sharp-libvips@1.0.0": "LGPL, optional, installed separately by the user's npm, reviewed 2026-11-30" }
 // Not legal advice: it reads package metadata only. "OR" accepts if any alternative is fine, "AND" needs all.
@@ -86,17 +87,50 @@ function check(appDir, { allow = {}, includeRoot = false } = {}) {
   return { ok: problems.length === 0, checked: count, problems, allowed };
 }
 
-module.exports = { check, evalExpr, classify };
+// Same verdicts, but the package list comes from `npm ls --omit=dev --all --json` (what npm itself says will be
+// installed in production), then each package's licence is read from its package.json on disk.
+function checkNpmLs(appDir, { allow = {}, lsJson } = {}) {
+  const root = path.resolve(appDir);
+  if (!lsJson) {
+    const { spawnSync } = require('node:child_process');
+    const r = spawnSync('npm', ['ls', '--omit=dev', '--all', '--json'], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 256 * 1024 * 1024 });
+    try { lsJson = JSON.parse(r.stdout); } catch { throw new Error('npm ls gave no JSON: ' + String(r.stderr).slice(0, 200)); }
+  }
+  const seen = new Set(); const problems = []; const allowed = []; let count = 0;
+  const walk = (deps, fromDir) => {
+    for (const [name, node] of Object.entries(deps || {})) {
+      const f = resolvePkg(name, fromDir, root);
+      if (!f) { if (!node.extraneous) problems.push({ pkg: name, licence: '(not installed)', why: 'npm ls lists it but it is not in node_modules', optional: false }); continue; }
+      const pkg = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const key = pkg.name + '@' + pkg.version;
+      if (!seen.has(key)) {
+        seen.add(key); count++;
+        const lic = licenceOf(pkg);
+        const r = lic ? evalExpr(lic) : { ok: false, why: 'no licence field' };
+        if (!r.ok) {
+          const why = allow[key] || allow[pkg.name];
+          if (why) allowed.push({ pkg: key, licence: lic, reason: why }); else problems.push({ pkg: key, licence: lic || '(none)', why: r.why, optional: false });
+        }
+      }
+      walk(node.dependencies, path.dirname(fs.realpathSync(f)));
+    }
+  };
+  walk(lsJson.dependencies, root);
+  return { ok: problems.length === 0, checked: count, problems, allowed };
+}
+
+module.exports = { check, checkNpmLs, evalExpr, classify };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
+  const npmLs = args.includes('--npm-ls'); if (npmLs) args.splice(args.indexOf('--npm-ls'), 1);
   const ai = args.indexOf('--allow');
   const allowFile = ai >= 0 ? args.splice(ai, 2)[1] : path.join(__dirname, 'licence-allow.json');
   const dir = args[0] || '.';
   try {
     let allow = {};
     if (fs.existsSync(allowFile)) allow = JSON.parse(fs.readFileSync(allowFile, 'utf8'));
-    const r = check(dir, { allow });
+    const r = npmLs ? checkNpmLs(dir, { allow }) : check(dir, { allow });
     for (const a of r.allowed) console.log(`allowed (reviewed): ${a.pkg} ${a.licence}: ${a.reason}`);
     for (const p of r.problems) console.log(`LICENCE PROBLEM: ${p.pkg}  ${p.licence}  ${p.why}${p.optional ? '  [optional dependency]' : ''}`);
     console.log(r.ok ? `licence check OK (${r.checked} packages)` : `licence check FAILED (${r.problems.length} problem(s), ${r.checked} packages)`);

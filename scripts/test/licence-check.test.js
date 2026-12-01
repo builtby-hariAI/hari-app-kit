@@ -97,3 +97,18 @@ test('every kit package.json says MIT and Built by Hari', () => {
     assert.equal(j.license, 'MIT', n); assert.equal(j.author, 'Built by Hari', n);
   }
 });
+
+test('--npm-ls gate: passes the current tree, fails on a seeded GPL package in a temp fixture', () => {
+  const cli = path.join(__dirname, '..', 'licence-check.js');
+  const root = path.join(__dirname, '..', '..');
+  assert.equal(spawnSync(process.execPath, [cli, root, '--npm-ls'], { encoding: 'utf8' }).status, 0);
+  const ok = mkApp({ a: { license: 'MIT' } });
+  const bad = mkApp({ a: { license: 'MIT', deps: { b: { license: 'AGPL-3.0-only' } } } });
+  const nc = mkApp({ a: { license: 'CC-BY-NC-4.0' } });
+  try {
+    assert.equal(spawnSync(process.execPath, [cli, ok, '--npm-ls']).status, 0);
+    const r = spawnSync(process.execPath, [cli, bad, '--npm-ls'], { encoding: 'utf8' });
+    assert.equal(r.status, 1); assert.match(r.stdout, /b@1\.0\.0/);
+    assert.equal(spawnSync(process.execPath, [cli, nc, '--npm-ls']).status, 1);
+  } finally { for (const d of [ok, bad, nc]) fs.rmSync(d, { recursive: true, force: true }); }
+});

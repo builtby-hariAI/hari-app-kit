@@ -39,6 +39,9 @@ if [ -n "$out" ]; then echo "$out"; fail=1; fi
 b='^[[:space:]]*(export[[:space:]]+|set[[:space:]]+|-[[:space:]]+)?[A-Z0-9_]*(TOKEN|SECRET|_KEY|APIKEY|PASSWORD|PASSWD)[A-Z0-9_]*[[:space:]]*[:=][[:space:]]*[^[:space:]$%<{/.][^[:space:]'"'"'"();,]{7,}[[:space:]]*$'
 out=$(xargs -0 grep -n -H -I -E -e "$b" < "$tmp/files" | grep -v 'scan:allow' | cut -d: -f1,2 | sed 's/$/ [secret assignment]/')
 if [ -n "$out" ]; then echo "$out"; fail=1; fi
+# layers 4 and 5: Node privacy gate and licence gate (docs/PRIVACY-AND-LICENCES.md)
+node scripts/privacy-gate.js || fail=1
+if [ -d node_modules ]; then node scripts/licence-check.js . --npm-ls || fail=1; else echo "WARNING: node_modules missing, licence gate skipped (run npm ci)"; fi
 if [ $fail -ne 0 ]; then echo "scan FAILED"; exit 1; fi
 if [ $missing -eq 1 ]; then
   [ "${ALLOW_MISSING_NAMES:-0}" = 1 ] && { echo "scan PARTIAL (name list was NOT checked)"; exit 0; }
