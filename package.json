@@ -9,6 +9,10 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "node scripts/run-tests.js"
+    "test": "node scripts/run-tests.js",
+    "gate:privacy": "node scripts/privacy-gate.js",
+    "gate:privacy:staged": "node scripts/privacy-gate.js --staged",
+    "gate:licence": "node scripts/licence-check.js . --npm-ls",
+    "gate": "npm run gate:privacy && npm run gate:licence"
   }
 }

@@ -75,6 +75,12 @@ foreach ($f in $files) {
     foreach ($n in $names) { if ($l.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits.Add("${f}:$($i + 1) [name list]") } }
   }
 }
+# layer 4: the Node privacy gate (emails, home paths, Tailscale addresses, optional private names; see docs/PRIVACY-AND-LICENCES.md)
+& node (Join-Path $PSScriptRoot 'privacy-gate.js') --root $Root
+if ($LASTEXITCODE) { $fail = $true }
+# layer 5: the licence gate (GPL/AGPL/LGPL/NC/UNLICENSED/unknown in `npm ls --omit=dev --all`); needs npm ci first
+if (Test-Path -LiteralPath (Join-Path $Root 'node_modules')) { & node (Join-Path $PSScriptRoot 'licence-check.js') $Root --npm-ls; if ($LASTEXITCODE) { $fail = $true } }
+else { Write-Warning 'node_modules missing, licence gate skipped (run npm ci)' }
 if ($unreadable.Count) { Write-Warning "$($unreadable.Count) file(s) could not be read and were NOT scanned:"; $unreadable | ForEach-Object { "  $_" } }
 if ($hits.Count) { 'Findings (text not echoed):'; $hits | ForEach-Object { "  $_" }; $fail = $true }
 if ($fail) { 'scan FAILED'; exit 1 }
