@@ -11,7 +11,7 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const units = [
   ...fs.readdirSync(path.join(root, 'packages'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => 'packages/' + e.name),
-  'template', 'spec', 'scripts', 'scripts',
+  'template', 'template-assistant', 'spec', 'scripts', 'scripts',
 ];
 const SKIP = new Set(['node_modules', 'dist', 'out', '.git']);
 function tests(dir) {
