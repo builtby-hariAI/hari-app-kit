@@ -8,13 +8,13 @@ An app does not depend on the kit over the network. It **vendors** a tagged kit 
 In a checkout of `hari-app-kit`, check out a tag (or the commit you want) with a clean tree:
 
 ```powershell
-git -C G:\Developer\Projects\hari-app-kit checkout v0.3.1
+git -C <path-to>\hari-app-kit checkout v0.3.1
 ```
 
 ## 2. Copy the packages you need
 
 ```powershell
-G:\Developer\Projects\hari-app-kit\scripts\vendor-into.ps1 -Target G:\Developer\Projects\my-app `
+<path-to>\hari-app-kit\scripts\vendor-into.ps1 -Target <path-to>\my-app `
   -Packages ui,updater,local-api-base -Spec
 ```
 

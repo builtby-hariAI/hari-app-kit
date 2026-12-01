@@ -295,8 +295,9 @@ $st = Get-HariAppsState -StickRoot $s -Entries { @() }
 $r = Invoke-InstallPlan -Actions $st.Actions -Manifest $st.Manifest -StickRoot $s -Select @('pc-manager')
 Check 'sig: no signature on stick -> refused' (($r | Where-Object Id -eq 'pc-manager').Result -eq 'REFUSED' -and -not (Ran $s 'pc-manager'))
 # the real PC Manager beta.yml.sig (if the build output is there) verifies with Hari's real public key
-$realDist = 'G:\Developer\Projects\_wt\pcm-shell\dist'
-if (Test-Path -LiteralPath (Join-Path $realDist 'beta.yml.sig')) {
+# Real build output: set HARI_REAL_DIST to a PC Manager dist folder; the test is skipped when unset.
+$realDist = $env:HARI_REAL_DIST
+if ($realDist -and (Test-Path -LiteralPath (Join-Path $realDist 'beta.yml.sig'))) {
     Check 'sig: real beta.yml.sig verifies with the Hari public key' (Test-HariManifestSignature (Join-Path $realDist 'beta.yml') (Join-Path $realDist 'beta.yml.sig'))
     $badm = Join-Path $tmp 'beta-bad.yml'; (Get-Content (Join-Path $realDist 'beta.yml') -Raw) + ' ' | Set-Content $badm -NoNewline
     Check 'sig: real signature fails on a changed manifest' (-not (Test-HariManifestSignature $badm (Join-Path $realDist 'beta.yml.sig')))

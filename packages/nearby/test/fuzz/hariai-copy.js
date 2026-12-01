@@ -2,16 +2,16 @@
 'use strict';
 // Read-only snapshot of the HariAI Windows backend (sync, brain, local-api, ai/core) copied into a temp folder, so the fuzz
 // tests can require it by path without ever writing into, or being changed under them by, the HariAI worktree.
-//   HARIAI_WIN=<path to HariAI/win>  overrides the default location. When the folder is missing the HariAI tests skip.
+//   HARIAI_WIN=<path to HariAI/win> selects the source. Unset, or a folder that is missing, and the HariAI tests skip.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const DEFAULT = 'G:\\Developer\\Projects\\_wt\\hariai-int\\win';
 let cached;
 
 function locate() {
-  const src = process.env.HARIAI_WIN || DEFAULT;
+  const src = process.env.HARIAI_WIN;
+  if (!src) return null;
   return fs.existsSync(path.join(src, 'services', 'sync', 'index.js')) ? src : null;
 }
 

@@ -1,7 +1,7 @@
 <!-- Built by Hari - MIT License -->
 # Adopting @builtbyhari/persist at merge time
 
-Paths are from the current branches (read-only look): HariAI = `G:\Developer\Projects\_wt\hariai-int\win`, PC Manager = `G:\Developer\Projects\_wt\pcm-shell`. Line numbers are as of this look and will drift. Order: lock first, then the settings files, then the journals.
+Paths are from the HariAI and PC Manager branches at the time (read-only look). Line numbers are as of this look and will drift. Order: lock first, then the settings files, then the journals.
 
 ## Both apps: one-time wiring
 
