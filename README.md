@@ -1,5 +1,7 @@
 # hari-app-kit
 
+> **Built by Hari.** Released under the [MIT License](LICENSE).
+
 Built by Hari - MIT License
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
