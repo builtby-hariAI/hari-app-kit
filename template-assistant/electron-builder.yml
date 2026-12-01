@@ -1,0 +1,10 @@
+# Built by Hari - MIT License
+# In a copy outside this repo, point this at the installed package instead:
+#   extends: ./node_modules/@builtbyhari/electron-builder-base/electron-builder.base.yml
+extends: ../packages/electron-builder-base/electron-builder.base.yml
+productName: My Assistant
+appId: com.example.my-assistant
+files:
+  - src/**/*
+  - personality.example.md
+  - package.json

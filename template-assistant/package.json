@@ -1,0 +1,29 @@
+{
+  "_comment": "Built by Hari - MIT License",
+  "name": "my-assistant",
+  "version": "0.1.0",
+  "description": "Starter personal assistant built on hari-app-kit (Built by Hari)",
+  "author": "Built by Hari",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "vendor": "node scripts/vendor.js",
+    "start": "node scripts/vendor.js && electron .",
+    "dist": "node scripts/vendor.js && electron-builder",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@builtbyhari/face": "file:../packages/face",
+    "@builtbyhari/local-api-base": "file:../packages/local-api-base",
+    "@builtbyhari/nearby": "file:../packages/nearby",
+    "@builtbyhari/persist": "file:../packages/persist",
+    "@builtbyhari/setup": "file:../packages/setup",
+    "@builtbyhari/ui": "file:../packages/ui",
+    "@builtbyhari/updater": "file:../packages/updater",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
