@@ -2,7 +2,7 @@
 # Shared electron-builder settings. An app extends this file and sets productName
 # (and optionally its own appId, files, icons). See template/electron-builder.yml.
 #
-#   extends: ./node_modules/@builtby-hari/electron-builder-base/electron-builder.base.yml
+#   extends: ./node_modules/@builtbyhari/electron-builder-base/electron-builder.base.yml
 #   productName: My App
 #
 # appId pattern: com.builtbyhari.<app>  (set in the app config, not here)

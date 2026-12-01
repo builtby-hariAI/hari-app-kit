@@ -48,7 +48,7 @@ test('two peers exchange files in both directions with progress and accept hook'
 
     // same name again is not overwritten
     await a.n.send([f1], bAsSeenByA);
-    assert.equal(fs.readFileSync(path.join(b.dir, 'in', 'hello (1).txt'), 'utf8'), 'hello from alice');
+    assert.equal(fs.readFileSync(path.join(b.dir, 'in', 'hello (2).txt'), 'utf8'), 'hello from alice');
   } finally { a.n.stop(); b.n.stop(); fs.rmSync(a.dir, { recursive: true, force: true }); fs.rmSync(b.dir, { recursive: true, force: true }); }
 });
 

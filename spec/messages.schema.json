@@ -9,12 +9,14 @@
     },
     "offer": {
       "type": "object",
-      "properties": { "t": { "enum": ["offer"] }, "memory": { "type": "string", "maxLength": 1048576 }, "manifest": { "type": "object" }, "settings": { "type": "object" } },
+      "properties": { "t": { "enum": ["offer"] }, "memory": { "type": "string", "maxLength": 1048576 }, "manifest": { "type": "object" }, "settings": { "type": "object" },
+        "persona": { "type": "string", "maxLength": 262144 }, "tombs": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/messages/tomb" } } },
       "required": ["t", "memory", "manifest", "settings"], "additionalProperties": false
     },
     "reply": {
       "type": "object",
-      "properties": { "t": { "enum": ["reply"] }, "memory": { "type": "string", "maxLength": 1048576 }, "manifest": { "type": "object" }, "settings": { "type": "object" }, "want": { "type": "array", "items": { "type": "string" }, "maxItems": 5000 } },
+      "properties": { "t": { "enum": ["reply"] }, "memory": { "type": "string", "maxLength": 1048576 }, "manifest": { "type": "object" }, "settings": { "type": "object" }, "want": { "type": "array", "items": { "type": "string" }, "maxItems": 5000 },
+        "persona": { "type": "string", "maxLength": 262144 }, "tombs": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/messages/tomb" } }, "deletesHeld": { "type": "integer", "minimum": 0 } },
       "required": ["t", "memory", "manifest", "settings", "want"], "additionalProperties": false
     },
     "want": {
@@ -28,7 +30,29 @@
       "required": ["t", "path", "m", "data"], "additionalProperties": false
     },
     "end": { "type": "object", "properties": { "t": { "enum": ["end"] } }, "required": ["t"], "additionalProperties": false },
+    "tomb": { "type": "object", "properties": { "p": { "type": "string", "maxLength": 300 }, "h": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "t": { "type": "integer", "minimum": 0 } }, "required": ["p", "h", "t"], "additionalProperties": false },
+    "wipe": { "type": "object", "properties": { "t": { "enum": ["wipe"] } }, "required": ["t"], "additionalProperties": false },
+    "unpair": { "type": "object", "properties": { "t": { "enum": ["unpair"] } }, "required": ["t"], "additionalProperties": false },
+    "ack": { "type": "object", "properties": { "t": { "enum": ["ack"] }, "ok": { "type": "boolean" } }, "required": ["t", "ok"], "additionalProperties": false },
     "caps": { "type": "object", "properties": { "t": { "enum": ["caps"] } }, "required": ["t"], "additionalProperties": false },
+    "hub-caps": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "integer", "minimum": 1 },
+        "role": { "enum": ["hub", "satellite", "solo"] },
+        "app_version": { "type": "string", "maxLength": 40 },
+        "brain": {
+          "type": "object",
+          "properties": { "serving": { "type": "boolean" }, "models": { "type": "array", "items": { "type": "string" }, "maxItems": 50 }, "busy": { "type": "boolean" } },
+          "required": ["serving", "models", "busy"], "additionalProperties": false
+        },
+        "game_mode": { "type": "boolean" },
+        "features": { "type": "array", "items": { "type": "string" } },
+        "control": { "type": "object", "properties": { "version": { "type": "integer", "minimum": 1 }, "endpoints": { "type": "array", "items": { "enum": ["targets", "stats", "game_mode", "open_app"] } } }, "required": ["version", "endpoints"], "additionalProperties": false },
+        "limits": { "type": "object", "properties": { "chat_per_minute": { "type": "integer" }, "max_messages": { "type": "integer" }, "max_text": { "type": "integer" } }, "required": ["chat_per_minute", "max_messages", "max_text"], "additionalProperties": false }
+      },
+      "required": ["spec", "role", "brain", "game_mode", "features", "control", "limits"], "additionalProperties": false
+    },
     "caps-r": {
       "type": "object",
       "properties": {

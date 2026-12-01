@@ -15,7 +15,7 @@
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
-    "@builtby-hari/updater": "file:../packages/updater",
+    "@builtbyhari/updater": "file:../packages/updater",
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {

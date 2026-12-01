@@ -15,12 +15,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "path": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(?!/)(?!.*(^|/)\\.{1,2}(/|$))[^\\\\:\\u0000]+\\.(md|txt)$", "description": "Relative path inside the notes folder, forward slashes, .md or .txt." },
+          "path": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(?!/)(?!.*//)(?!.*(^|/)\\.)[^\\\\:*?\"<>|\\u0000-\\u001f]+\\.([mM][dD]|[tT][xX][tT])$", "description": "Relative path inside the notes folder, forward slashes, .md or .txt." },
           "content": { "type": "string", "maxLength": 2097152 }
         },
         "required": ["path", "content"], "additionalProperties": false
       },
-      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+      "effect": "write", "undoable": true, "undo_kind": "trash_note", "pauses_in_game_mode": false
     },
     {
       "name": "read_notes",
@@ -47,7 +47,7 @@
         },
         "required": ["fact"], "additionalProperties": false
       },
-      "effect": "write", "undoable": true, "pauses_in_game_mode": false,
+      "effect": "write", "undoable": true, "undo_kind": "remove_memory_line", "pauses_in_game_mode": false,
       "notes": "If source is omitted the runtime sets it from the active brain (claude or local)."
     },
     {
@@ -95,7 +95,7 @@
         },
         "required": ["paths"], "additionalProperties": false
       },
-      "effect": "destructive", "undoable": true, "pauses_in_game_mode": true
+      "effect": "destructive", "undoable": true, "undo_kind": "restore_from_trash", "pauses_in_game_mode": true
     },
     {
       "name": "frontmost_app",
@@ -162,7 +162,7 @@
     },
     {
       "name": "set_timer",
-      "description": "Start a timer. Extension tool (spec v1), not in CONVENTIONS.md.",
+      "description": "Start a timer. Returns {id} (8 hex): that id is the undo handle and what cancel_timer takes. Extension tool (spec v1), not in CONVENTIONS.md.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -171,11 +171,11 @@
         },
         "required": ["seconds"], "additionalProperties": false
       },
-      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+      "effect": "write", "undoable": true, "undo_kind": "cancel_timer", "pauses_in_game_mode": false
     },
     {
       "name": "add_reminder",
-      "description": "Add a reminder or list item. Extension tool (spec v1), not in CONVENTIONS.md.",
+      "description": "Add a reminder or list item. Returns {id} (8 hex): that id is the undo handle and what complete_reminder takes. Extension tool (spec v1), not in CONVENTIONS.md.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -185,7 +185,50 @@
         },
         "required": ["text"], "additionalProperties": false
       },
-      "effect": "write", "undoable": true, "pauses_in_game_mode": false
+      "effect": "write", "undoable": true, "undo_kind": "cancel_reminder", "pauses_in_game_mode": false
+    },
+    {
+      "name": "cancel_timer",
+      "description": "Cancel a running timer by its id (the id set_timer returned). Extension tool (spec v1).",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{8}$" } },
+        "required": ["id"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Unknown or already finished id: result error, plain words. Logs one line like any write tool."
+    },
+    {
+      "name": "list_timers",
+      "description": "List running timers. Extension tool (spec v1).",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Output: {timers:[{id, label, seconds_left}]}. id is the 8-hex id set_timer returned."
+    },
+    {
+      "name": "list_reminders",
+      "description": "List reminders and list items. Extension tool (spec v1).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "list": { "type": "string", "maxLength": 60 },
+          "include_done": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "effect": "read", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Output: {reminders:[{id, text, list, due, done}]}. id is the 8-hex id add_reminder returned. Done items are left out unless include_done is true."
+    },
+    {
+      "name": "complete_reminder",
+      "description": "Mark a reminder done by its id (the id add_reminder returned). Extension tool (spec v1).",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{8}$" } },
+        "required": ["id"], "additionalProperties": false
+      },
+      "effect": "write", "undoable": false, "pauses_in_game_mode": false,
+      "notes": "Completing an already done reminder is ok and changes nothing. Not undoable: add the reminder again."
     },
     {
       "name": "undo_action",

@@ -53,13 +53,18 @@ The two stacks share **formats and protocols, not code**. Windows apps take a ta
 
 | Package | What it does | Status |
 |---|---|---|
-| [`updater`](packages/updater) | Quiet auto-updater from GitHub Releases, Stable and Beta, Game Mode pause, Ed25519-signed manifests | ✅ 17 tests (1 fails on Linux, see [STATUS](docs/STATUS.md#known-issues)) |
+| [`updater`](packages/updater) | Quiet auto-updater from GitHub Releases, Stable and Beta, Game Mode pause, Ed25519-signed manifests bound to app + channel with expiry, verified-only download | ✅ tested, plus fuzz ([UPDATE-SIGNING](docs/UPDATE-SIGNING.md)) |
 | [`electron-builder-base`](packages/electron-builder-base) | Shared electron-builder config: NSIS per-user, portable zip, mac universal, unsigned | ✅ config, no tests |
-| [`local-api-base`](packages/local-api-base) | 127.0.0.1 HTTP API base: bearer token, Host/Origin checks, discovery file, client | ✅ 4 tests |
-| [`ui`](packages/ui) | First run, Settings, update badge, report, Hari Signature theme | ✅ 7 tests, [API.md](packages/ui/API.md) |
-| [`nearby`](packages/nearby) | AirDrop-style sharing: LocalSend v2 + Taildrop, drop-zone UI | ✅ 41 tests (1 Windows-only skip) |
+| [`local-api-base`](packages/local-api-base) | 127.0.0.1 HTTP API base: bearer token, Host/Origin checks, discovery file, client, read-only by default | ✅ tested, plus fuzz |
+| [`ui`](packages/ui) | First run, Settings, update badge, report, Hari Signature theme | ✅ tested, [API.md](packages/ui/API.md) |
+| [`nearby`](packages/nearby) | AirDrop-style sharing: LocalSend v2 + Taildrop, drop-zone UI, fingerprint check before PIN, PIN lockout | ✅ tested, plus fuzz ([spec](spec/nearby.md)) |
 | [`face`](packages/face) | `<hari-face>` robot face element, 4 styles, 5 states, no dependencies | ✅ 9 tests, 🟡 Swift port is notes only |
+| [`persist`](packages/persist) | Crash-safe storage: atomic write, .bak recovery, CRC32 JSONL journal, single-writer lock, 0600 files | ✅ tested (lock tested under load) |
+| [`setup`](packages/setup) | Setup profile: Hari/Friend presets, `decide()` engine, conflicts, signed export/import | ✅ tested ([spec](spec/setup-profile.md)) |
+| [`usb`](packages/usb) | One double-click USB installer/updater for Windows: signature-checked, online check of GitHub releases, upgrades in place | ✅ 64 checks (`usb.test.ps1`) |
+| [`e2e`](packages/e2e) | Playwright-Electron click-through harness, local only | 🟡 needs the apps built, not in `npm test` |
 | [`brand`](packages/brand) | App icons, tray icons and favicons for HariAI and PC Manager | ✅ rendered sets in `out/`, no tests |
+| [`spec/`](spec) | Shared formats and protocols for Windows (Node) and Apple (Swift), with golden fixtures | ✅ tested |
 | [`template/`](template) | Electron starter app (becomes `hari-app-template`) | ✅ 1 test |
 
 Demos: [`packages/ui/demo.html`](packages/ui/demo.html), [`packages/face/demo.html`](packages/face/demo.html), [`packages/nearby/ui/demo.html`](packages/nearby/ui/demo.html). Open them from a local checkout; there is no hosted demo.
@@ -98,7 +103,7 @@ GitHub Actions is not used; nothing runs on GitHub. The workflows were removed i
 ## Use the updater
 
 ```js
-const { createUpdater } = require('@builtby-hari/updater');
+const { createUpdater } = require('@builtbyhari/updater');
 const updater = createUpdater({
   owner: 'builtby-hariAI', repo: 'my-app',
   publicKey: 'BASE64_ED25519_PUBLIC_KEY',   // from scripts/gen-update-key.js; updates failing the signature are refused
@@ -121,6 +126,7 @@ Add `electron-updater` to the app's dependencies and a `repository` field to pac
 
 ```powershell
 npm test                                   # every package, explicit file lists (scripts/run-tests.js)
+node scripts/licence-check.js template        # production dependency licences (GPL/AGPL/LGPL/NC/unknown fail)
 scripts/build.ps1 -AppDir template -Kind beta   # Setup.exe + portable zip + beta.yml in template/dist (mac: dmg + zip, run on a Mac)
 scripts/scan.ps1 -NamesFile C:\private\words.txt   # gitleaks + forbidden words
 ```
@@ -129,7 +135,7 @@ Beta versions are `x.y.z-beta.N`; stable is `-Kind stable -Version x.y.z`. Bump 
 
 ## Start a new app
 
-Copy `template/`, rename it in `package.json` and `electron-builder.yml` (`appId: com.builtbyhari.<app>`), point `extends` at `node_modules/@builtby-hari/electron-builder-base/...`. The template has RAM-lean defaults (one window, backgroundThrottling, sandbox, no devtools in production), a "Built by Hari" footer controlled by a setting, and a fixed About text.
+Copy `template/`, rename it in `package.json` and `electron-builder.yml` (`appId: com.builtbyhari.<app>`), point `extends` at `node_modules/@builtbyhari/electron-builder-base/...`. The template has RAM-lean defaults (one window, backgroundThrottling, sandbox, no devtools in production), a "Built by Hari" footer controlled by a setting, and a fixed About text.
 
 First run on unsigned builds: Windows "More info > Run anyway"; Mac right-click > Open.
 

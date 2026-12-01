@@ -1,0 +1,682 @@
+{
+  "spec": 1,
+  "source": "HariAI feat/apple-home-hub @ cf15864, HomeHub/ (HubCore, HubPairing, HubProtocol, HubSecurity); see home-brain.md",
+  "port": 47822,
+  "limits": {
+    "chat_per_minute": 20,
+    "control_per_minute": 30,
+    "pair_per_minute": 10,
+    "window_ms": 60000,
+    "max_streams": 2,
+    "max_body_bytes": 65536,
+    "max_header_bytes": 8192,
+    "max_messages": 40,
+    "max_text": 8000,
+    "pairing_ttl_ms": 120000,
+    "pairing_attempts_per_window": 1,
+    "session_ttl_ms": 120000
+  },
+  "error_names": {
+    "app_closed": 503,
+    "game_mode": 503,
+    "not_paired": 401,
+    "bad_code": 403,
+    "rate_limited": 429,
+    "busy": 429,
+    "bad_messages": 400,
+    "too_large": 413,
+    "bad_json": 400,
+    "bad_host": 421,
+    "not_found": 404,
+    "method": 405,
+    "server_error": 500,
+    "model_error": 500,
+    "https_required": 421,
+    "peer_mismatch": 403,
+    "pairing_closed": 403,
+    "bad_request": 400,
+    "unknown_target": 404,
+    "target_unreachable": 502,
+    "unsupported": 501,
+    "refused": 403,
+    "app_not_allowed": 403,
+    "control_off": 403
+  },
+  "token_derivation": {
+    "rule": "token = base64url_no_padding(pairKey), pairKey = HKDF-SHA256(secret, salt = T, info = \"hariai-pairkey\", 32) from the sync-handshake pairing. The hub stores sha256(token) hex only.",
+    "from": "sync-handshake.json pairing.pairKey"
+  },
+  "whois": [
+    {
+      "name": "tailscale whois --json",
+      "input": {
+        "Node": {
+          "StableID": "nExample123",
+          "ComputedName": "example-phone",
+          "Name": "example-phone.tailnet.ts.net."
+        },
+        "UserProfile": {
+          "LoginName": "owner@example.com"
+        }
+      },
+      "node": {
+        "id": "nExample123",
+        "name": "example-phone",
+        "login": "owner@example.com"
+      }
+    },
+    {
+      "name": "no StableID: Tailscale cannot say",
+      "input": {
+        "Node": {
+          "Name": "x"
+        }
+      },
+      "node": null
+    },
+    {
+      "name": "empty StableID",
+      "input": {
+        "Node": {
+          "StableID": ""
+        }
+      },
+      "node": null
+    }
+  ],
+  "source_classes": [
+    {
+      "addr": "127.0.0.1",
+      "result": "serve"
+    },
+    {
+      "addr": "::1",
+      "result": "serve"
+    },
+    {
+      "addr": "::ffff:127.0.0.1",
+      "result": "serve"
+    },
+    {
+      "addr": "100.101.102.103",
+      "result": "serve",
+      "note": "tailnet peer; whois check applies"
+    },
+    {
+      "addr": "100.101.102.103",
+      "result": "https_required",
+      "httpsRequiredForTailnet": true
+    },
+    {
+      "addr": "192.168.1.20",
+      "result": "refuse",
+      "note": "LAN mode off: dropped without an answer"
+    },
+    {
+      "addr": "192.168.1.20",
+      "result": "lan",
+      "lanMode": true
+    },
+    {
+      "addr": "172.20.0.5",
+      "result": "lan",
+      "lanMode": true
+    },
+    {
+      "addr": "172.32.0.5",
+      "result": "refuse",
+      "lanMode": true
+    },
+    {
+      "addr": "8.8.8.8",
+      "result": "refuse"
+    }
+  ],
+  "caps": {
+    "schema": "hub-caps",
+    "ok": {
+      "spec": 1,
+      "role": "hub",
+      "app_version": "0.1.0",
+      "brain": {
+        "serving": true,
+        "models": [
+          "example-model"
+        ],
+        "busy": false
+      },
+      "game_mode": false,
+      "features": [
+        "brain"
+      ],
+      "control": {
+        "version": 1,
+        "endpoints": [
+          "targets",
+          "stats",
+          "game_mode",
+          "open_app"
+        ]
+      },
+      "limits": {
+        "chat_per_minute": 20,
+        "max_messages": 40,
+        "max_text": 8000
+      }
+    },
+    "during_game_mode": {
+      "spec": 1,
+      "role": "hub",
+      "app_version": "0.1.0",
+      "brain": {
+        "serving": false,
+        "models": [
+          "example-model"
+        ],
+        "busy": false
+      },
+      "game_mode": true,
+      "features": [
+        "brain"
+      ],
+      "control": {
+        "version": 1,
+        "endpoints": [
+          "targets",
+          "stats",
+          "game_mode",
+          "open_app"
+        ]
+      },
+      "limits": {
+        "chat_per_minute": 20,
+        "max_messages": 40,
+        "max_text": 8000
+      }
+    }
+  },
+  "exchanges": [
+    {
+      "name": "no token",
+      "request": {
+        "method": "GET",
+        "path": "/api/status"
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "not_paired"
+        }
+      }
+    },
+    {
+      "name": "status",
+      "request": {
+        "method": "GET",
+        "path": "/api/status",
+        "auth": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "device": "phone",
+          "model": "example-model"
+        }
+      }
+    },
+    {
+      "name": "chat while app closed",
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "auth": true,
+        "state": {
+          "appOpen": false
+        }
+      },
+      "response": {
+        "status": 503,
+        "body": {
+          "error": "app_closed"
+        }
+      }
+    },
+    {
+      "name": "chat in Game Mode",
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "auth": true,
+        "state": {
+          "gameMode": true
+        }
+      },
+      "response": {
+        "status": 503,
+        "body": {
+          "error": "game_mode"
+        }
+      }
+    },
+    {
+      "name": "caps in Game Mode still answers",
+      "request": {
+        "method": "GET",
+        "path": "/api/caps",
+        "auth": true,
+        "state": {
+          "gameMode": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "schema": "hub-caps",
+          "example": "during_game_mode"
+        }
+      }
+    },
+    {
+      "name": "control in Game Mode still answers (so the phone can end it)",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/game_mode",
+        "auth": true,
+        "body": {
+          "target": "hub",
+          "active": false
+        },
+        "state": {
+          "gameMode": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "target": "hub",
+          "active": false
+        }
+      }
+    },
+    {
+      "name": "control while app closed",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/targets",
+        "auth": true,
+        "state": {
+          "appOpen": false
+        }
+      },
+      "response": {
+        "status": 503,
+        "body": {
+          "error": "app_closed"
+        }
+      }
+    },
+    {
+      "name": "tailnet peer is not the paired node",
+      "request": {
+        "method": "GET",
+        "path": "/api/status",
+        "auth": true,
+        "state": {
+          "tailnetPeer": true,
+          "whoisNode": "nOther"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "peer_mismatch"
+        }
+      }
+    },
+    {
+      "name": "whois cannot answer",
+      "request": {
+        "method": "GET",
+        "path": "/api/status",
+        "auth": true,
+        "state": {
+          "tailnetPeer": true,
+          "whoisNode": null
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "peer_mismatch"
+        }
+      }
+    },
+    {
+      "name": "device paired before node ids were recorded",
+      "request": {
+        "method": "GET",
+        "path": "/api/status",
+        "auth": true,
+        "state": {
+          "tailnetPeer": true,
+          "pairedNode": null
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "peer_mismatch"
+        }
+      }
+    },
+    {
+      "name": "21st chat in a minute",
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "auth": true,
+        "state": {
+          "chatsInLastMinute": 20
+        }
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "rate_limited",
+          "headers": [
+            "retry-after"
+          ]
+        }
+      }
+    },
+    {
+      "name": "31st control call in a minute",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/targets",
+        "auth": true,
+        "state": {
+          "controlInLastMinute": 30
+        }
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "rate_limited",
+          "headers": [
+            "retry-after"
+          ]
+        }
+      }
+    },
+    {
+      "name": "third stream",
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "auth": true,
+        "state": {
+          "activeStreams": 2
+        }
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "busy",
+          "headers": [
+            "retry-after: 5"
+          ]
+        }
+      }
+    },
+    {
+      "name": "targets",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/targets",
+        "auth": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "targets": [
+            {
+              "id": "hub",
+              "name": "Hub",
+              "kind": "hub",
+              "online": true,
+              "apps": []
+            },
+            {
+              "id": "pc",
+              "name": "PC",
+              "kind": "pc",
+              "online": true,
+              "apps": [
+                "notepad"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/stats?target=pc",
+        "auth": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "target": "pc",
+          "stats": {
+            "schema": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "stats, bad target name",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/stats?target=../x",
+        "auth": true
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "name": "game mode state",
+      "request": {
+        "method": "GET",
+        "path": "/api/control/game_mode?target=pc",
+        "auth": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "target": "pc",
+          "active": true,
+          "since": "2026-11-30T13:00:00-06:00"
+        }
+      }
+    },
+    {
+      "name": "set game mode, missing active",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/game_mode",
+        "auth": true,
+        "body": {
+          "target": "pc"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "name": "open an app the target lists",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/open_app",
+        "auth": true,
+        "body": {
+          "target": "pc",
+          "app": "notepad"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "target": "pc",
+          "app": "notepad"
+        }
+      }
+    },
+    {
+      "name": "open an app the target does not list",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/open_app",
+        "auth": true,
+        "body": {
+          "target": "pc",
+          "app": "cmd"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "app_not_allowed"
+        }
+      }
+    },
+    {
+      "name": "open_app on an unknown target",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/open_app",
+        "auth": true,
+        "body": {
+          "target": "nope",
+          "app": "notepad"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "unknown_target"
+        }
+      }
+    },
+    {
+      "name": "target unreachable",
+      "request": {
+        "method": "POST",
+        "path": "/api/control/game_mode",
+        "auth": true,
+        "body": {
+          "target": "pc",
+          "active": true
+        },
+        "state": {
+          "hostError": "unreachable"
+        }
+      },
+      "response": {
+        "status": 502,
+        "body": {
+          "error": "target_unreachable"
+        }
+      }
+    },
+    {
+      "name": "pairing commit with no window",
+      "request": {
+        "method": "POST",
+        "path": "/api/pair/commit",
+        "body": {
+          "c": "base64-32-bytes"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "pairing_closed"
+        }
+      }
+    },
+    {
+      "name": "reveal that does not match the commitment",
+      "request": {
+        "method": "POST",
+        "path": "/api/pair/reveal"
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "bad_code"
+        }
+      }
+    },
+    {
+      "name": "confirm with wrong digits",
+      "request": {
+        "method": "POST",
+        "path": "/api/pair/confirm"
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "bad_code"
+        }
+      }
+    },
+    {
+      "name": "plain /api/pair on a default hub",
+      "request": {
+        "method": "POST",
+        "path": "/api/pair",
+        "body": {
+          "code": "123456"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    },
+    {
+      "name": "not under /api/",
+      "request": {
+        "method": "GET",
+        "path": "/x",
+        "auth": true
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    }
+  ],
+  "optional_error_names": [
+    "control_off"
+  ]
+}

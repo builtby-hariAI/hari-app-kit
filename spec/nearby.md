@@ -42,7 +42,7 @@ AirDrop-style file sending for apps Built by Hari. Package: `packages/nearby/`. 
 ## API
 
 ```js
-const { createNearby } = require('@hari/nearby');
+const { createNearby } = require('@builtbyhari/nearby');
 const n = createNearby({
   name: 'My PC', downloadsDir, pin, port: 53317,
   onIncoming: (offer) => true | false | [fileIds],   // offer: { sessionId, from:{alias,address,...}, files:[{id,name,size,type}], totalSize }

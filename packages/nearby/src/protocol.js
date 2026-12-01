@@ -23,14 +23,14 @@ function parseInfo(o) {
   const alias = str(o.alias, 64);
   const fingerprint = str(o.fingerprint, 128);
   if (!alias || !fingerprint) return null;
-  const port = o.port == null ? null : Number(o.port);
-  if (port != null && !(Number.isInteger(port) && port > 0 && port < 65536)) return null;
+  const port = o.port == null ? null : o.port;
+  if (port != null && !(typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536)) return null; // a real integer only: no booleans, arrays or numeric strings
   return {
     alias, fingerprint, port,
     version: str(o.version, 16) || '2.0',
     deviceModel: str(o.deviceModel, 64),
     deviceType: DEVICE_TYPES.includes(o.deviceType) ? o.deviceType : 'desktop', // unknown -> desktop
-    protocol: o.protocol === 'http' ? 'http' : 'https',
+    protocol: 'https', // never trust an announced http: peers are only ever contacted over HTTPS
     download: o.download === true,
     announce: o.announce === true,
   };
