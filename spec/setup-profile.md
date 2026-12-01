@@ -24,7 +24,8 @@ Rules (all enforced by `validate`): connected needs a hub; standalone has no hub
 
 ## Presets
 
-- **Hari's setup** (`hari`, device kind mac|pc): Mac hub, PC connected, sync all incl. personality, Claude CLI on (PC: home brain first, Claude CLI fallback), local models off until enabled, beta channel.
+- **Hari's setup** (`hari`, device kind mac|pc): Mac hub, PC connected, sync all incl. personality, Claude CLI (the logged-in `claude -p`, never an API key) enabled and the default brain on both devices; brain order is claude-cli first (PC: then the hub's home brain as fallback), then local only if the user enables it, local models off until enabled, beta channel.
+- Voice never listens always-on: no preset, default or profile key turns on continuous or wake-word listening; the mic is used only when the user starts it (push-to-talk, hotkey, tap). Tests assert presets carry no such option.
 - **Friend simple** (`friend`): this PC is the hub, no sync, Claude off, local model enabled with the model picker (model chosen later).
 
 Presets carry no identity; hub identity is filled at pairing.
