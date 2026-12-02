@@ -12,6 +12,9 @@
 #   -Only pcm|hariai (or /only pcm): with quiet mode, install just that app.
 #   After a successful install: PC Manager sensors (one Windows approval prompt, the person clicks Yes), the PC Manager and HariAI
 #   desktop icons are centred, and the installed apps are opened. -NoSensors / -NoCenter / -NoOpen (or /nosensors /nocenter /noopen) skip each.
+#   -OneClick (the "Click me" files pass it): the whole flow in one go with a small progress window: find the old Hari's Gift, save a safe copy of the
+#                person's things, install the new apps, remove the old app, sensors, centre the icons, open both apps. /dryrun prints the plan and changes
+#                nothing; /quiet runs it without a window (same exit codes, plus 8 = the backup failed, 9 = installed but part of the old app is still there).
 # Windows PowerShell 5.1 only (the .cmd starts it by its full path). StickRoot defaults to the folder that holds Launcher\ (computed in the
 # body: $PSScriptRoot is empty while the param defaults of an advanced script are evaluated in 5.1). A drive root such as E:\ works too.
 # Test hook: HARI_APPS_FAKE_UNINSTALL=<json file> replaces the registry reader.
@@ -21,14 +24,14 @@ param(
     [switch]$DryRun, [switch]$NoGui, [switch]$WithHariAI, [switch]$Offline, [switch]$AllowUnsigned,
     [string]$LogPath,
     [switch]$Quiet, [string]$Only = '',
-    [switch]$NoSensors, [switch]$NoOpen, [switch]$NoCenter, [string]$Profile = '',
+    [switch]$NoSensors, [switch]$NoOpen, [switch]$NoCenter, [string]$Profile = '', [switch]$OneClick,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()   # cmd-style: /quiet, /only pcm, /dryrun
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 only: the Ed25519 verifier is compiled against System.Numerics of .NET Framework. Refuse PowerShell 7 plainly.
 $edition = $(if ($env:HARI_APPS_FAKE_EDITION) { $env:HARI_APPS_FAKE_EDITION } else { [string]$PSVersionTable.PSEdition })
 if ($edition -eq 'Core') {
-    Write-Output 'RESULT: FAILED (exit 6) - launcher error: this launcher needs Windows PowerShell 5.1 (powershell.exe), not PowerShell 7 (pwsh). Run it with %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe, or double-click Install Hari Apps.cmd.'
+    Write-Output 'RESULT: FAILED (exit 6) - launcher error: this launcher needs Windows PowerShell 5.1 (powershell.exe), not PowerShell 7 (pwsh). Run it with %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe, or double-click the Click me file on the stick.'
     exit 6
 }
 $here = $(if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path })
@@ -57,12 +60,44 @@ if ($Profile) {
     if (-not $pr.Ok) { Write-Output "RESULT: FAILED (exit 4) - $($pr.Error)"; exit 4 }
     $pcName = $(if ($env:HARI_APPS_FAKE_COMPUTERNAME) { $env:HARI_APPS_FAKE_COMPUTERNAME } else { $env:COMPUTERNAME })
     if (-not $qo.Force -and -not (Test-HariProfileComputer $pr $pcName)) {
-        Write-Output "RESULT: FAILED (exit 7) - This setup is for $($pr.Name)'s PC; use Install Hari Apps.cmd instead"
+        Write-Output "RESULT: FAILED (exit 7) - This setup is for $($pr.Name)'s PC; use ""New PC - Click me.cmd"" instead"
         exit 7
     }
     $welcomeName = $pr.Name
 }
 $welcomeDir = $env:HARI_APPS_WELCOME_DIR   # test hook
+
+# ---------------- one click: the whole flow, with a small progress window (or none with /quiet) ----------------
+if ($OneClick) {
+    try { . (Join-Path $here 'HariApps.OneClick.ps1') }
+    catch { Write-Output "RESULT: FAILED (exit 6) - launcher error: could not load HariApps.OneClick.ps1 ($($_.Exception.Message -replace '[\p{C}]+', ' '))"; exit 6 }
+    if ($AllowUnsigned) { Write-Output 'RESULT: FAILED (exit 3) - -AllowUnsigned is not allowed in the one-click setup; signatures are always checked'; exit 3 }
+    if ($qo.Only.Count) { Write-Output 'RESULT: FAILED (exit 3) - /only is not used by the one-click setup (it always sets up both apps); use the quiet install instead'; exit 3 }
+    $LogPath = $(if ($requestedLog) { $requestedLog } else { Resolve-HariQuietLogPath $StickRoot })
+    Set-HariLogPath $LogPath
+    $ocP = @{}; $ocRoots = $null
+    # test hooks: a roots file, fake tasks and fake processes, so a test never reads or changes the real PC
+    if ($env:HARI_APPS_TEST_ROOTS -and (Test-Path -LiteralPath $env:HARI_APPS_TEST_ROOTS)) {
+        $rj = Get-Content -LiteralPath $env:HARI_APPS_TEST_ROOTS -Raw | ConvertFrom-Json
+        $ocRoots = @{}; foreach ($k in $rj.PSObject.Properties.Name) { $ocRoots[$k] = $(if ($rj.$k -is [array]) { @($rj.$k) } else { [string]$rj.$k }) }
+        $ocP.Firewall = { param($n) $false }; $ocP.HklmRunNames = { param($rx) @() }
+    }
+    if ($env:HARI_APPS_TEST_TASKS -and (Test-Path -LiteralPath $env:HARI_APPS_TEST_TASKS)) { $tj = @(Get-Content -LiteralPath $env:HARI_APPS_TEST_TASKS -Raw | ConvertFrom-Json | ForEach-Object { $_ }); $ocP.Tasks = { $tj }.GetNewClosure() }
+    if ($env:HARI_APPS_TEST_PROCS -and (Test-Path -LiteralPath $env:HARI_APPS_TEST_PROCS)) { $pj = @(Get-Content -LiteralPath $env:HARI_APPS_TEST_PROCS -Raw | ConvertFrom-Json | ForEach-Object { $_ }); $ocP.Procs = { $pj }.GetNewClosure() }
+    $ocArgs = @{ StickRoot = $StickRoot; Entries = $entries; DryRun = $optDry; NoSensors = $optNoSensors; NoOpen = $optNoOpen; NoCenter = $optNoCenter; WelcomeName = $welcomeName; WelcomeDir = $welcomeDir; P = $ocP }
+    if ($ocRoots) { $ocArgs.Roots = $ocRoots }
+    if ($qo.Quiet -or $NoGui) {
+        try {
+            Write-HariLog ('--- one click ' + $(if ($optDry) { 'dry run' } else { 'run' }))
+            $oc = Invoke-HariOneClick @ocArgs
+            foreach ($ln in $oc.Lines) { Write-Output $ln }
+            Write-Output "Log: $LogPath"
+            exit $oc.ExitCode
+        } catch { try { Write-HariLog ('stack: ' + ($_.ScriptStackTrace -replace '\r?\n', ' | ')) } catch { }; Write-Output "RESULT: FAILED (exit 6) - launcher error: $(ConvertTo-HariSafeText $_.Exception.Message 300)"; exit 6 }
+    }
+    . (Join-Path $here 'OneClick-Window.ps1')
+    exit (Show-HariOneClickWindow -FlowArgs $ocArgs -LogPath $LogPath -StickRoot $StickRoot -ProfileName $welcomeName -DryRun:$optDry)
+}
 if ($qo.Quiet) {
     try {
         if ($env:HARI_APPS_FAKE_ERROR) { throw $env:HARI_APPS_FAKE_ERROR }   # test hook: proves an unexpected error is exit 6, not 1

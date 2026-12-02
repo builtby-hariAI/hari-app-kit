@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "app": "Hari's Gift",
+  "note": "What the old PowerShell Hari's Gift app installed on a PC, built from its installer (Install-HarisGift.ps1 / Uninstall-HarisGift.ps1), PC Manager's migrate/ code and the old app's own scripts. Read-only knowledge for the one-click setup. Roots use environment-style names; no person's name or PC is in here.",
+  "roots": {
+    "%USERPROFILE%": "the signed-in user's profile folder",
+    "%ProgramFiles%": "the Program Files folder (Known Folder API in the elevated script)",
+    "%ProgramData%": "the ProgramData folder (Known Folder API in the elevated script)",
+    "%APPDATA%": "Roaming app data",
+    "%LOCALAPPDATA%": "Local app data"
+  },
+  "ports": [
+    { "port": 48777, "address": "127.0.0.1", "what": "desktop server (server.ps1), opened in Edge --app mode" },
+    { "port": 48778, "address": "LAN (home Wi-Fi only)", "what": "phone companion (phone-server.ps1); URL ACL http://+:48778/" }
+  ],
+  "processes": [
+    { "id": "server", "image": ["powershell.exe", "pwsh.exe"], "commandLineRegex": "(?i)\\\\app\\\\(server|server-ext|phone\\\\phone-server|widget\\\\Widget)\\.ps1", "what": "desktop server, phone server, mini widget (always under an app folder: Start Here or the install path)" },
+    { "id": "launcher", "image": ["wscript.exe"], "commandLineRegex": "(?i)(Start-HarisGift|Widget|Start-\\w*AI)\\.vbs", "what": "VBS launchers (desktop shortcut, helper task, widget)" },
+    { "id": "edge-app", "image": ["msedge.exe"], "commandLineRegex": "(?i)--app=https?://127\\.0\\.0\\.1:48777", "windowTitleRegex": "^Hari'?s Gift", "stop": "close-window", "what": "Edge in app mode showing the old page; matched by that exact --app URL or by the window title Hari's Gift, and only ever asked to close its window (never killed): other Edge windows are left alone" },
+    { "id": "voice", "image": ["python.exe", "pythonw.exe", "powershell.exe"], "commandLineRegex": "(?i)voice_service\\.py|start-voice-service", "what": "old voice service helper" },
+    { "id": "collector", "image": ["pwsh.exe"], "commandLineRegex": "(?i)HarisGift\\\\telemetry\\\\collector\\.ps1", "elevated": true, "what": "elevated sensor collector (stopped by the elevated step)" }
+  ],
+  "tasks": [
+    { "name": "HarisGift-Sensors", "elevated": true, "what": "telemetry collector, at logon, highest privileges" },
+    { "name": "HarisGift-Helper", "elevated": false, "what": "wscript Start-HarisGift.vbs /helper at logon (created by the elevated installer step)" },
+    { "name": "HarisGift-Weekly", "elevated": false, "what": "weekly note task (Life AI)" },
+    { "name": "HarisGift-Memory", "elevated": false, "what": "nightly memory task (Life AI)" },
+    { "name": "HarisGift-Phone", "elevated": false, "what": "phone companion at logon" },
+    { "name": "HarisGift-Integrity", "elevated": false, "what": "integrity snapshot task" },
+    { "name": "PCManager-Helper", "elevated": false, "onlyIfActionMatches": "(?i)Start-(HarisGift|PCManager)\\.vbs|Start Here", "what": "early PC Manager (PowerShell build) helper; the name is only treated as old when its action runs the old launcher" }
+  ],
+  "taskNameRegex": "^HarisGift-[A-Za-z0-9._-]{1,40}$",
+  "folders": {
+    "installRootFallback": "%USERPROFILE%\\Developer\\Start Here",
+    "installRootFromTask": { "task": "HarisGift-Helper", "actionRegex": "\"([^\"]+)\\\\app\\\\Start-HarisGift\\.vbs\"" },
+    "gameMode": "%USERPROFILE%\\Developer\\Game Mode",
+    "aiRoot": "%USERPROFILE%\\Developer\\AI",
+    "programFiles": "%ProgramFiles%\\HarisGift",
+    "programData": "%ProgramData%\\HarisGift"
+  },
+  "codeToRemove": {
+    "startHere": ["app", "index.html", "FINISH-SETUP.md", "README-*.txt", "assets", "data"],
+    "gameMode": ["Game Mode.vbs", "GameMode.ps1"],
+    "note": "Start Here\\data is only removed after it was backed up and verified. The Start Here and Game Mode folders themselves are removed only when empty afterwards; anything in them the old app did not create stays."
+  },
+  "dataToBackup": {
+    "startHere": {
+      "rule": "Everything under the removal targets (app, assets, data, index.html, FINISH-SETUP.md, README-*.txt) is either known CODE (replaced by the new apps) or it is backed up first. Files under data\\ are always data.",
+      "alwaysData": ["data\\**"],
+      "codeExtensions": ["ps1", "vbs", "cs", "dll", "py", "js", "css", "html", "md", "png", "ico", "svg", "woff", "woff2", "cmd", "bat", "exe", "pdb", "yml", "gitkeep"],
+      "keyData": ["app\\settings.json", "app\\specs.json", "app\\games.json", "app\\config.json", "app\\gift-config.json", "app\\before-after.json", "app\\changes.json", "app\\telemetry\\settings.json", "app\\telemetry\\state.json", "app\\telemetry\\sessions.json", "app\\telemetry\\records.json", "app\\telemetry\\heat-alerts.json", "app\\telemetry\\storage-history.csv", "app\\telemetry\\history\\**", "app\\telemetry\\crashes\\**", "app\\phone\\*.json", "app\\integrity\\*.json", "app\\*.log", "app\\telemetry\\*.log", "before-after.json", "changes.json"]
+    },
+    "gameMode": { "rule": "everything in the Game Mode folder except GameMode.ps1 and Game Mode.vbs (its keep-list and settings)" },
+    "ai": [
+      { "glob": "AILife\\Vault\\**", "what": "notes and memory vault" },
+      { "glob": "AILife\\Life-Importers\\state\\**", "exclude": "\\.gitkeep$" },
+      { "glob": "AILife\\Voice\\*.json" },
+      { "glob": "AILife\\Voice\\*.yml" },
+      { "glob": "AILife\\Voice\\*.yaml" },
+      { "glob": "AILife\\Voice\\*.toml" },
+      { "glob": "AILife\\Voice\\*.ini" }
+    ],
+    "backupLayout": "mirrors the old layout under the backup folder: Start Here\\..., Game Mode\\..., AI\\...; the PC Manager first-launch import reads that layout (startHereDirs / aiRoots)",
+    "neverBackedUpOrDeleted": [
+      "Ollama and its models",
+      "ComfyUI",
+      "Python, uv, Obsidian, VS Code, Continue",
+      "games and launchers",
+      "the PawnIO driver",
+      "the Windows crash-dump setting the old sensor setup changed",
+      "anything under Start Here or Game Mode that the old app did not create",
+      "the AI folder itself (only its shortcuts are removed)"
+    ]
+  },
+  "shortcuts": {
+    "folders": ["%USERPROFILE%\\Desktop", "%PUBLIC%\\Desktop", "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs", "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"],
+    "matchBy": "the .lnk target and arguments",
+    "targetRegex": "(?i)Start-HarisGift\\.vbs|Game Mode\\.vbs|Widget\\.vbs|Start-\\w*AI\\.vbs|Start AI\\.vbs",
+    "knownNames": ["Hari's Gift.lnk", "Hari's Gift (offline).lnk", "Game Mode.lnk"],
+    "startMenuFolders": ["Hari's Gift", "HarisGift"]
+  },
+  "runKeys": {
+    "hives": ["HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"],
+    "elevatedHives": ["HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"],
+    "approvedKey": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+    "valueNameRegex": "(?i)^(Hari'?s ?Gift|HarisGift)",
+    "valueDataRegex": "(?i)Start-HarisGift\\.vbs|Widget\\.vbs|\\\\Start Here\\\\app\\\\"
+  },
+  "firewall": [
+    { "name": "HarisGiftPhone", "displayName": "Hari's Gift Phone", "what": "inbound TCP 48778, Private profile, LocalSubnet" }
+  ],
+  "urlAcl": [ "http://+:48778/" ],
+  "elevatedOnly": {
+    "tasks": ["HarisGift-Sensors"],
+    "folders": ["%ProgramFiles%\\HarisGift", "%ProgramData%\\HarisGift"],
+    "firewall": ["HarisGiftPhone"],
+    "urlAcl": ["http://+:48778/"],
+    "runKeysHklm": true,
+    "note": "Everything here is removed in ONE elevated step that runs only the pinned script from the verified private copy."
+  }
+}

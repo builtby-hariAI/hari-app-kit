@@ -8,6 +8,7 @@ $script:HariCoreDir = $PSScriptRoot
 $script:LogPath = Join-Path $env:LOCALAPPDATA 'HariApps\usb-install.log'
 
 function Set-HariLogPath([string]$Path) { $script:LogPath = $Path }
+$script:HariLogSink = $null   # the one-click window shows each log line live through this
 
 function Write-HariLog([string]$Message) {
     try {
@@ -15,6 +16,7 @@ function Write-HariLog([string]$Message) {
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
         $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
         Add-Content -LiteralPath $script:LogPath -Value $line -Encoding UTF8
+        if ($script:HariLogSink) { try { & $script:HariLogSink $line } catch { } }
     } catch { }   # logging must never break an install
 }
 
@@ -842,7 +844,7 @@ function Write-HariWelcome([string]$Name, [string]$Dir = '') {
 # ---------- quiet (non-interactive) mode, for scripts and local AI agents ----------
 # Exit codes: 0 ok (installed, already current, or a verified dry run) | 1 an installer failed | 2 verification REFUSED (hash/signature) |
 #             3 bad arguments | 4 stick problem (no manifest, or the app is not on the stick) | 5 another install is running |
-#             6 launcher error (anything unexpected, or PowerShell 7) | 7 wrong PC for a per-person setup (use /force or Install Hari Apps.cmd)
+#             6 launcher error (anything unexpected, or PowerShell 7) | 7 wrong PC for a per-person setup | 8 one-click: the backup failed, nothing changed | 9 one-click: installed, part of the old app is left (use /force or "New PC - Click me.cmd")
 $script:HariQuietAliases = @{ 'pcm' = 'pc-manager'; 'pc-manager' = 'pc-manager'; 'hariai' = 'hariai' }
 
 # Parses `/quiet`, `/only pcm|hariai[,..]`, `/dryrun`, `/nosensors`, `/noopen`, `/nocenter` (also -quiet, --quiet, /only:pcm, /only=pcm)

@@ -1,6 +1,8 @@
 # Built by Hari - MIT License
-# Builds the Hari Apps USB stick. ADDITIVE ONLY: creates <Target>\Hari Apps\ and two files at the root ("Install Hari Apps.cmd", "INSTALL-WITH-AI.md").
-# The launcher folder is copied whole (Launcher.ps1, HariApps.Core.ps1, Center-DesktopIcons.ps1).
+# Builds the Hari Apps USB stick. ADDITIVE ONLY: creates <Target>\Hari Apps\ and these files at the root: "New PC - Click me.cmd" (any PC, the one-click setup),
+# one "Click me - <Name>'s PC.cmd" per profile that has "oneClick": true (only runs on that PC), and "INSTALL-WITH-AI.md".
+# The launcher folder is copied whole (Launcher.ps1, HariApps.Core.ps1, HariApps.OneClick.ps1, OneClick-Window.ps1, Center-DesktopIcons.ps1) plus legacy\
+# (the old-app inventory and the pinned elevated cleanup script, whose SHA-256 goes into manifest.json).
 # It never deletes, renames or edits anything else on the stick.
 #   scripts\make-usb.ps1 -Target D:\ -DryRun     show the planned tree, write nothing
 #   scripts\make-usb.ps1 -Target D:\             write it
@@ -13,7 +15,7 @@ param(
     [string]$PcmGuides = '',
     [string]$HariAiGuides = '',
     [string]$IconFile = '',
-    [string[]]$Profile = @(),   # path(s) of a profile JSON {name, computerName}: one root "Install for <Name>.cmd" per profile, only for that PC
+    [string[]]$Profile = @(),   # path(s) of a profile JSON {name, computerName, oneClick?}: one root "Click me - <Name>'s PC.cmd" per profile with oneClick true (else "Install for <Name>.cmd"), only for that PC
     [switch]$IncludePortable,
     [switch]$IncludeHariBuild,   # also keep a copy of HariAI-Hari-Setup-<ver>.exe (Hari's own flavour) in "Hari Apps\Hari's own build\" ; NOT for a friend's stick. The launcher, manifest.json and SHA256SUMS never mention it.
     [switch]$AllowUnsigned,   # development only: allow a build without a verified .sig (the launcher will still refuse it)
@@ -23,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 $usbDir = Split-Path -Parent $PSScriptRoot
 . (Join-Path $usbDir 'launcher\HariApps.Core.ps1')
 
-$rootCmdName = 'Install Hari Apps.cmd'
+$rootCmdName = 'New PC - Click me.cmd'
 $folderName = 'Hari Apps'
 $targetRoot = [IO.Path]::GetFullPath($Target)
 if (-not (Test-Path -LiteralPath $targetRoot)) { throw "Target $targetRoot does not exist" }
@@ -79,6 +81,15 @@ foreach ($a in $apps) {
 }
 if ($hariBuild) { Add-Copy $hariBuild.File.FullName ($hariFolder + '\' + $hariBuild.File.Name) }
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $usbDir 'launcher') -File -Filter '*.ps1') { Add-Copy $f.FullName ('Launcher\' + $f.Name) }
+# the old-app inventory and the pinned elevated script (the launcher runs the script only if its SHA-256 matches manifest.json, and only from a private copy)
+$legacySrc = Join-Path $usbDir 'legacy'
+$legacyManifest = $null
+foreach ($lf in 'harisgift-inventory.json', 'Remove-HarisGift-Elevated.ps1') {
+    $lp = Join-Path $legacySrc $lf
+    if (-not (Test-Path -LiteralPath $lp)) { throw "legacy\$lf is missing from the package" }
+    Add-Copy $lp ('Launcher\legacy\' + $lf)
+}
+$legacyManifest = [ordered]@{ file = 'Launcher/legacy/Remove-HarisGift-Elevated.ps1'; sha256 = (Get-FileSha256 (Join-Path $legacySrc 'Remove-HarisGift-Elevated.ps1')) }
 if ($IconFile -and (Test-Path -LiteralPath $IconFile)) { Add-Copy $IconFile 'hari-apps.ico' }
 
 # ---- guides: Markdown -> Hari Signature HTML ----
@@ -150,17 +161,17 @@ foreach ($g in @(@{ name = 'PC Manager'; dir = $PcmGuides; sub = 'PC-Manager' },
 $rootCmd = @'
 @echo off
 rem Built by Hari - MIT License
-rem Double-click: opens the Hari Apps installer window. With arguments (/quiet, /only pcm|hariai): no window, waits, exit code = result.
+rem Double-click: the one-click setup (a small progress window). With arguments (/quiet, /dryrun, /nosensors, /noopen): no window, waits, exit code = result.
 if not exist "%~dp0Hari Apps\Launcher\Launcher.ps1" (
   echo Hari Apps folder not found next to this file.
   if "%~1"=="" pause
   exit /b 4
 )
 if "%~1"=="" (
-  start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1"
+  start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Hari Apps\Launcher\Launcher.ps1" -OneClick
   exit /b 0
 )
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0Hari Apps\Launcher\Launcher.ps1" %*
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0Hari Apps\Launcher\Launcher.ps1" -OneClick %*
 exit /b %ERRORLEVEL%
 '@ -replace "`r?`n", "`r`n"
 # the AI-agent instructions at the stick root (same rule as the .cmd: create, or already identical; one of ours is refreshed)
@@ -177,9 +188,12 @@ foreach ($pp in @($Profile | Where-Object { $_ })) {
     if ($pn -notmatch '^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,38}$') { throw "Profile ${pp}: name must be 1-39 letters, digits, spaces, dots, dashes or underscores" }
     if ($pc -notmatch '^[A-Za-z0-9-]{1,15}$') { throw "Profile ${pp}: computerName must be 1-15 letters, digits or dashes" }
     $slug = ($pn.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $slug) { throw "Profile ${pp}: name has no usable letters" }
-    $profiles += [pscustomobject]@{ Name = $pn; Computer = $pc; Slug = $slug; File = "$slug.json"; CmdName = "Install for $pn.cmd"
-        Json = (ConvertTo-Json -InputObject ([ordered]@{ name = $pn; computerName = $pc }) -Compress)
-        Cmd = ($rootCmd.Replace('-File "%~dp0Hari Apps\Launcher\Launcher.ps1"', '-File "%~dp0Hari Apps\Launcher\Launcher.ps1" -Profile ' + $slug + '.json') -replace "rem Double-click:", "rem Setup for one person's PC (it stops on any other PC unless /force). Double-click:") }
+    $oc = [bool]($j.PSObject.Properties['oneClick'] -and $j.oneClick -eq $true)
+    $base = $(if ($oc) { $rootCmd } else { $rootCmd.Replace(' -OneClick', '') })   # without oneClick the old picker window is kept
+    $profiles += [pscustomobject]@{ Name = $pn; Computer = $pc; Slug = $slug; File = "$slug.json"; OneClick = $oc
+        CmdName = $(if ($oc) { "Click me - $pn's PC.cmd" } else { "Install for $pn.cmd" })
+        Json = (ConvertTo-Json -InputObject ([ordered]@{ name = $pn; computerName = $pc; oneClick = $oc }) -Compress)
+        Cmd = ($base.Replace('-File "%~dp0Hari Apps\Launcher\Launcher.ps1"', '-File "%~dp0Hari Apps\Launcher\Launcher.ps1" -Profile ' + $slug + '.json') -replace "rem Double-click:", "rem Setup for one person's PC (it stops on any other PC unless /force). Double-click:") }
 }
 $macReadme = "Built by Hari - MIT License`r`n`r`nMac builds (.dmg) will be copied here from the Mac mini later.`r`nFor now use the Windows installer on a Windows PC, or download the Mac app from the GitHub Releases page.`r`n"
 $hariReadme = "Hari's personal build. Not for installing on this PC.`r`n"
@@ -198,7 +212,7 @@ foreach ($a in $apps) {
     } else { $entry.version = $null; $entry.file = $null; $entry.sha256 = $null; $entry.size = 0 }
     $manifestApps += [pscustomobject]$entry
 }
-$manifestJson = ([ordered]@{ schema = 1; generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); apps = $manifestApps } | ConvertTo-Json -Depth 5)
+$manifestJson = ([ordered]@{ schema = 1; generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); apps = $manifestApps; legacy = $legacyManifest } | ConvertTo-Json -Depth 5)
 # Hari's own build is a private keepsake: it must never be listed where the launcher (or an AI agent) could read it as an installer.
 if ($manifestJson -match "Hari-Setup|own build" -or ($sumLines -join "`n") -match "Hari-Setup|own build") { throw "Hari's own build leaked into manifest.json or SHA256SUMS; refusing to write the stick" }
 
@@ -252,6 +266,7 @@ $all = @($copies | ForEach-Object { $_.Rel }) + @($guideFiles | ForEach-Object {
 if ($hariBuild) { $all += ($hariFolder + '\README.txt') }
 foreach ($pf in $profiles) { $all += ('profiles\' + $pf.File) }
 $all | Sort-Object | ForEach-Object { '    ' + $_ }
+foreach ($stale in 'Install Hari Apps.cmd') { if (Test-Path -LiteralPath (Join-Path $targetRoot $stale)) { "  (note) an older '$stale' is still on this stick; this script never deletes anything, so remove it by hand to leave just the Click me files" } }
 if ($IncludeHariBuild -and -not $hariBuild) { '  (note) -IncludeHariBuild given but no HariAI-Hari-Setup-<ver>.exe found' }
 elseif ($hariBuild) { "  (note) Hari's own HariAI build $($hariBuild.File.Name) is kept in $folderName\$hariFolder\ with a README (the launcher, manifest and SHA256SUMS never mention it)" }
 elseif (@($HariAiDist | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Filter 'HariAI-Hari-Setup-*.exe' -ErrorAction SilentlyContinue }).Count) { '  (note) HariAI-Hari-Setup-* found and left OFF the stick (pass -IncludeHariBuild to copy it)' }

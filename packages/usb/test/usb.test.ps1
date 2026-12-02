@@ -400,6 +400,7 @@ Check 'launcher /quiet (cmd-style arg): already current -> exit 0, result lines 
 Check 'launcher /quiet: log file written with the same lines' ((Get-Content -LiteralPath (Join-Path $tmp 'lq-ok.log') -Raw) -match 'RESULT: OK')
 $r = RunLauncher $s @('-LogPath', (Join-Path $tmp 'lq-ok2.log'), '-Quiet', '/only', 'pcm') $fakeReg2
 Check 'launcher -Quiet /only pcm: only PC Manager mentioned' ($r.Code -eq 0 -and $r.Out -match 'PC Manager' -and $r.Out -notmatch 'HariAI:') $r.Out
+'[]' | Set-Content -LiteralPath (Join-Path $tmp 'none.json')   # an EMPTY fake registry (a missing file would fall back to the real one of the PC running the test)
 $s = New-FakeStick 'lq-unsigned' '0.2.0' '0.1.0'
 $r = RunLauncher $s @('-LogPath', (Join-Path $tmp 'lq-un.log'), '/quiet') (Join-Path $tmp 'none.json')
 Check 'launcher /quiet: unsigned installers refused, exit 2, nothing ran' ($r.Code -eq 2 -and $r.Out -match 'REFUSED' -and -not (Ran $s 'pc-manager') -and -not (Ran $s 'hariai')) $r.Out
@@ -438,7 +439,7 @@ Check 'make-usb: INSTALL-WITH-AI.md in the plan' ($out -match 'INSTALL-WITH-AI\.
 $out = MakeUsb $t2 -Dry -Hari
 Check 'make-usb -IncludeHariBuild: Hari flavour planned too, in its own folder' ($out -match "Hari's own build\\HariAI-Hari-Setup-0\.9\.0\.exe" -and $out -notmatch 'Windows\\HariAI-Hari-Setup' -and $out -match 'Windows\\HariAI-Setup-0\.5\.0\.exe') $out
 $out = MakeUsb $t2
-Check 'make-usb: real write puts the doc and the new cmd at the root' ((Test-Path -LiteralPath (Join-Path $t2 'INSTALL-WITH-AI.md')) -and ((Get-Content -LiteralPath (Join-Path $t2 'Install Hari Apps.cmd') -Raw) -match '/quiet|%\*')) $out
+Check 'make-usb: real write puts the doc and the new cmd at the root' ((Test-Path -LiteralPath (Join-Path $t2 'INSTALL-WITH-AI.md')) -and ((Get-Content -LiteralPath (Join-Path $t2 'New PC - Click me.cmd') -Raw) -match '-OneClick %\*')) $out
 Check 'make-usb: Hari flavour NOT copied by default and not in the manifest' (-not (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Hari-Setup-0.9.0.exe')) -and -not (Test-Path -LiteralPath (Join-Path $t2 "Hari Apps\Hari's own build")) -and ((Get-Content -LiteralPath (Join-Path $t2 'Hari Apps\manifest.json') -Raw) -notmatch 'Hari-Setup') -and (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Setup-0.5.0.exe')))
 $out2 = MakeUsb $t2
 Check 'make-usb: second run is idempotent (cmd and doc identical)' ($out2 -match 'INSTALL-WITH-AI\.md\s+\[already there') $out2
@@ -489,13 +490,19 @@ $r = Run51 (@('-File', $launcher5, '/quiet', '/dryrun', '-LogPath', (Join-Path $
 Check 'no -StickRoot: launcher /quiet /dryrun finds the stick (unsigned -> exit 2 REFUSED, not a path error)' ($r.Code -eq 2 -and $r.Out -match 'REFUSED - .*signature' -and $r.Out -notmatch 'launcher error') $r.Out
 $r = Run51 (@('-File', $launcher5, '/quiet', '-LogPath', (Join-Path $tmp 'nr3.log'))) @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
 Check 'no -StickRoot: launcher /quiet works (already current -> exit 0)' ($r.Code -eq 0 -and $r.Out -match 'skipped' -and $r.Out -match 'RESULT: OK') $r.Out
-$cmd5 = Join-Path $t5 'Install Hari Apps.cmd'
-$r = Run51 @('-Command', "& '$cmd5' /quiet /dryrun; exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
+$cmd5 = Join-Path $t5 'New PC - Click me.cmd'
+# the Click me files run the REAL one-click flow, so every test of them points it at an empty fake tree (never this PC) and switches the desktop steps off
+$emptyHome = Join-Path $tmp 'oc-empty-home'; New-Item -ItemType Directory -Path $emptyHome, (Join-Path $tmp 'oc-empty-pf'), (Join-Path $tmp 'oc-empty-pd') -Force | Out-Null
+$emptyRoots = Join-Path $tmp 'oc-empty-roots.json'
+(@{ User = $emptyHome; Pf = (Join-Path $tmp 'oc-empty-pf'); Pd = (Join-Path $tmp 'oc-empty-pd'); ShortcutDirs = @(); StartMenuPrograms = ''; StartupDir = ''; RunKey = ''; ApprovedKey = ''; Docs = (Join-Path $tmp 'oc-empty-docs') } | ConvertTo-Json) | Set-Content -LiteralPath $emptyRoots
+$emptyTasks = Join-Path $tmp 'oc-empty-tasks.json'; '[]' | Set-Content -LiteralPath $emptyTasks
+$ocEnv = @{ HARI_APPS_TEST_ROOTS = $emptyRoots; HARI_APPS_TEST_TASKS = $emptyTasks; HARI_APPS_TEST_PROCS = $emptyTasks }
+$r = Run51 @('-Command', "& '$cmd5' /quiet /dryrun; exit `$LASTEXITCODE") (@{ HARI_APPS_FAKE_UNINSTALL = $emptyReg } + $ocEnv)
 Check 'root .cmd /quiet /dryrun works with no -StickRoot (unsigned stick: exit 2, nothing installed)' ($r.Code -eq 2 -and $r.Out -match 'REFUSED' -and $r.Out -notmatch 'launcher error|not found') $r.Out
-$r = Run51 @('-Command', "& '$cmd5' /quiet; exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
-Check 'root .cmd /quiet works with no -StickRoot (already current -> exit 0)' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK') $r.Out
-$r = Run51 @('-Command', "& '$cmd5' -DryRun -NoGui -Offline -AllowUnsigned $($noDesk -join ' '); exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
-Check 'root .cmd -DryRun -NoGui works with no -StickRoot' ($r.Code -eq 0 -and $r.Out -match 'PC Manager') $r.Out
+$r = Run51 @('-Command', "& '$cmd5' /quiet /nosensors /noopen /nocenter; exit `$LASTEXITCODE") (@{ HARI_APPS_FAKE_UNINSTALL = $regOk } + $ocEnv)
+Check 'root .cmd /quiet works with no -StickRoot (already current, no old app -> exit 0)' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK') $r.Out
+$r = Run51 @('-Command', "& '$cmd5' -NoGui /dryrun; exit `$LASTEXITCODE") (@{ HARI_APPS_FAKE_UNINSTALL = $emptyReg } + $ocEnv)
+Check 'root .cmd -NoGui /dryrun works with no -StickRoot (unsigned stick: refused before anything is touched)' ($r.Code -eq 2 -and $r.Out -match 'stopped before changing anything') $r.Out
 Pop-Location
 Check 'launcher: StickRoot is computed in the body, the param default is empty' ((Get-Content -LiteralPath (Join-Path $usb 'launcher\Launcher.ps1') -Raw) -match "\[string\]\`$StickRoot = ''" -and (Get-Content -LiteralPath (Join-Path $usb 'launcher\Launcher.ps1') -Raw) -notmatch 'StickRoot = \(Split-Path')
 
@@ -770,13 +777,13 @@ Check 'run folder: a folder not named like ours is never deleted' (Test-Path -Li
 $app0 = [pscustomobject]@{ name = 'X'; file = '..\..\evil.exe'; sha256 = ('0' * 64) }
 Check 'manifest paths: a file outside the stick folder is refused' ((Initialize-HariStagedInstaller -StickRoot (Join-Path $tmp 'stick-nr') -App $app0 -NoCopy).Reason -match 'not inside')
 
-# --- two setups: Install Hari Apps.cmd + Install for <Name>.cmd (profile data only; no names in the repo) ---
+# --- setups: New PC - Click me.cmd (any PC) + Install for <Name>.cmd (profile without oneClick); profile data only, no names in the repo ---
 Check 'profile: make-usb writes one root .cmd per profile and the profile data file' ((Test-Path -LiteralPath (Join-Path $t5 'Install for Testy.cmd')) -and (Test-Path -LiteralPath $cmd5) -and (Get-Content -LiteralPath (Join-Path $t5 'Hari Apps\profiles\testy.json') -Raw) -match '"computerName":"TESTPC-9"') $mk
 $pc = Get-Content -LiteralPath (Join-Path $t5 'Install for Testy.cmd') -Raw
 Check 'profile: the per-person cmd passes -Profile and uses the 5.1 full path; the generic cmd has no profile' ($pc -match '-Profile testy\.json' -and $pc -match 'WindowsPowerShell\\v1\.0\\powershell\.exe' -and (Get-Content -LiteralPath $cmd5 -Raw) -notmatch '-Profile')
 $wd2 = Join-Path $tmp 'welcome2'
 $r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun') @{ HARI_APPS_FAKE_COMPUTERNAME = 'OTHER-PC'; HARI_APPS_FAKE_UNINSTALL = $regOk }
-Check 'profile: on another PC it stops with exit 7 and the plain message' ($r.Code -eq 7 -and $r.Out -match "This setup is for Testy's PC; use Install Hari Apps\.cmd instead") $r.Out
+Check 'profile: on another PC it stops with exit 7 and the plain message' ($r.Code -eq 7 -and $r.Out -match "This setup is for Testy's PC; use ""New PC - Click me\.cmd"" instead") $r.Out
 $r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun', '/force') @{ HARI_APPS_FAKE_COMPUTERNAME = 'OTHER-PC'; HARI_APPS_FAKE_UNINSTALL = $regOk }
 Check 'profile: /force runs on another PC' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK') $r.Out
 $r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun') @{ HARI_APPS_FAKE_COMPUTERNAME = 'testpc-9'; HARI_APPS_FAKE_UNINSTALL = $regOk }

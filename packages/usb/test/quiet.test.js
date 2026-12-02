@@ -31,9 +31,9 @@ test('INSTALL-WITH-AI.md: written for an agent with the command, trust rule, exi
   const md = read('INSTALL-WITH-AI.md');
   assert.ok(md.startsWith('<!-- hari-apps-install-with-ai -->'));
   assert.ok(md.includes('Follow INSTALL-WITH-AI.md on this USB stick'));
-  assert.ok(md.includes('Install Hari Apps.cmd" /quiet'));
+  assert.ok(md.includes('New PC - Click me.cmd" /quiet'));
   assert.ok(md.includes('/only pcm'));
-  for (const n of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(md.includes(`| ${n} |`), `exit code row ${n}`);
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) assert.ok(md.includes(`| ${n} |`), `exit code row ${n}`);
   assert.match(md, /never disable, skip or work around the signature check/i);
   assert.match(md, /no admin/i);
   assert.match(md, /no network downloads/i);
@@ -47,10 +47,10 @@ test('INSTALL-WITH-AI.md: says plainly what is and is not signed, carries the ha
   assert.match(md, /NOT signed/);
   assert.match(md, /only as trustworthy as the stick/i);
   assert.match(md, /Hard rules:/);
-  assert.match(md, /one Windows approval prompt/i);
+  assert.match(md, /Windows approval prompts?/i);
   assert.match(md, /never try to click it/i);
   assert.match(md, /click Yes yourself/i);
-  assert.ok(md.includes('Install Hari Apps.cmd') && md.includes('Install for <Name>.cmd'));
+  assert.ok(md.includes('New PC - Click me.cmd') && md.includes("Click me - <Name>'s PC.cmd"));
   assert.ok(md.includes('%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'));
   for (const s of ['/nosensors', '/noopen', '/nocenter', '/dryrun']) assert.ok(md.includes(s), s);
 });
