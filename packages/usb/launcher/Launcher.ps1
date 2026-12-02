@@ -1,56 +1,97 @@
 # Built by Hari - MIT License
 # Hari Apps launcher: a small Hari Signature window (WinForms, fully offline) that installs or updates PC Manager (and HariAI, optional).
-#   -DryRun   : show what would happen, install nothing (window shows a dry-run; with -NoGui prints a text report)
+#   -DryRun   : show what would happen, install nothing (window shows a dry-run; with -NoGui prints a text report; with /quiet verifies
+#                every installer and prints the plan)
 #   -NoGui    : same plan without a window (use with -DryRun, or to install unattended)
 #   -WithHariAI : also select HariAI in -NoGui mode (off by default)
 #   -Offline  : skip the optional GitHub check
 #   -Quiet (or /quiet): no window, no prompts, stick only (never the network). Installs PC Manager + HariAI per user, verifies
 #                every signature (refuses and exits non-zero on any mismatch), skips apps already current, prints one line per
-#                app, writes a short log. Exit: 0 ok, 1 failed, 2 refused, 3 bad args, 4 stick problem, 5 another install running.
+#                app, writes a short log. Exit: 0 ok, 1 failed, 2 refused, 3 bad args, 4 stick problem, 5 another install running,
+#                6 launcher error (anything unexpected, or PowerShell 7).
 #   -Only pcm|hariai (or /only pcm): with quiet mode, install just that app.
+#   After a successful install: PC Manager sensors (one Windows approval prompt, the person clicks Yes), the PC Manager and HariAI
+#   desktop icons are centred, and the installed apps are opened. -NoSensors / -NoCenter / -NoOpen (or /nosensors /nocenter /noopen) skip each.
+# Windows PowerShell 5.1 only (the .cmd starts it by its full path). StickRoot defaults to the folder that holds Launcher\ (computed in the
+# body: $PSScriptRoot is empty while the param defaults of an advanced script are evaluated in 5.1). A drive root such as E:\ works too.
 # Test hook: HARI_APPS_FAKE_UNINSTALL=<json file> replaces the registry reader.
 [CmdletBinding(PositionalBinding = $false)]
 param(
-    [string]$StickRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$StickRoot = '',
     [switch]$DryRun, [switch]$NoGui, [switch]$WithHariAI, [switch]$Offline, [switch]$AllowUnsigned,
     [string]$LogPath,
     [switch]$Quiet, [string]$Only = '',
-    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()   # cmd-style: /quiet, /only pcm
+    [switch]$NoSensors, [switch]$NoOpen, [switch]$NoCenter, [string]$Profile = '',
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()   # cmd-style: /quiet, /only pcm, /dryrun
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 only: the Ed25519 verifier is compiled against System.Numerics of .NET Framework. Refuse PowerShell 7 plainly.
+$edition = $(if ($env:HARI_APPS_FAKE_EDITION) { $env:HARI_APPS_FAKE_EDITION } else { [string]$PSVersionTable.PSEdition })
+if ($edition -eq 'Core') {
+    Write-Output 'RESULT: FAILED (exit 6) - launcher error: this launcher needs Windows PowerShell 5.1 (powershell.exe), not PowerShell 7 (pwsh). Run it with %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe, or double-click Install Hari Apps.cmd.'
+    exit 6
+}
+$here = $(if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path })
+if (-not $StickRoot) { $StickRoot = Split-Path -Parent $here }
+$StickRoot = [IO.Path]::GetFullPath($StickRoot)
+$rootOfStick = [IO.Path]::GetPathRoot($StickRoot)
+if ($StickRoot.TrimEnd('\', '/') -ne $rootOfStick.TrimEnd('\', '/')) { $StickRoot = $StickRoot.TrimEnd('\', '/') }   # E:\ stays E:\ ; "E:\Hari Apps\" loses the slash
 $requestedLog = $LogPath   # Core is dot-sourced and has its own $script:LogPath, which would overwrite this parameter
-. (Join-Path $PSScriptRoot 'HariApps.Core.ps1')
+try { . (Join-Path $here 'HariApps.Core.ps1') }
+catch { Write-Output "RESULT: FAILED (exit 6) - launcher error: could not load HariApps.Core.ps1 ($($_.Exception.Message -replace '[\p{C}]+', ' '))"; exit 6 }
 if ($requestedLog) { Set-HariLogPath $requestedLog }
 
 $entries = { Get-UninstallEntries }
 if ($env:HARI_APPS_FAKE_UNINSTALL -and (Test-Path -LiteralPath $env:HARI_APPS_FAKE_UNINSTALL)) {
-    $fake = @(Get-Content -LiteralPath $env:HARI_APPS_FAKE_UNINSTALL -Raw | ConvertFrom-Json)
+    $fake = @(Get-Content -LiteralPath $env:HARI_APPS_FAKE_UNINSTALL -Raw | ConvertFrom-Json | Where-Object { $_ })
     $entries = { $fake }.GetNewClosure()
 }
-
 # ---------------- quiet mode: no window, no prompts ----------------
 $qo = Get-HariQuietOptions -Quiet:$Quiet -Only $Only -Rest $Rest
 if ($qo.Error) { Write-Output "RESULT: FAILED (exit 3) - $($qo.Error)"; exit 3 }
-if ($qo.Quiet) {
-    if ($AllowUnsigned) { Write-Output 'RESULT: FAILED (exit 3) - -AllowUnsigned is not allowed in quiet mode; signatures are always checked'; exit 3 }
-    $LogPath = $(if ($requestedLog) { $requestedLog } else { Resolve-HariQuietLogPath $StickRoot })
-    Set-HariLogPath $LogPath
-    Write-HariLog ('--- quiet install, apps: ' + $(if ($qo.Only.Count) { $qo.Only -join ', ' } else { 'all' }))
-    $q = Invoke-HariQuiet -StickRoot $StickRoot -Only $qo.Only -Entries $entries
-    foreach ($ln in $q.Lines) { Write-Output $ln }
-    Write-Output "Log: $LogPath"
-    exit $q.ExitCode
+$optDry = ($DryRun -or $qo.DryRun); $optNoSensors = ($NoSensors -or $qo.NoSensors); $optNoOpen = ($NoOpen -or $qo.NoOpen); $optNoCenter = ($NoCenter -or $qo.NoCenter)
+# per-person setup ("Install for <Name>.cmd" passes -Profile <file>): only on the PC it was made for, unless /force
+$welcomeName = ''
+if ($Profile) {
+    $pr = Read-HariProfile $StickRoot $Profile
+    if (-not $pr.Ok) { Write-Output "RESULT: FAILED (exit 4) - $($pr.Error)"; exit 4 }
+    $pcName = $(if ($env:HARI_APPS_FAKE_COMPUTERNAME) { $env:HARI_APPS_FAKE_COMPUTERNAME } else { $env:COMPUTERNAME })
+    if (-not $qo.Force -and -not (Test-HariProfileComputer $pr $pcName)) {
+        Write-Output "RESULT: FAILED (exit 7) - This setup is for $($pr.Name)'s PC; use Install Hari Apps.cmd instead"
+        exit 7
+    }
+    $welcomeName = $pr.Name
 }
-
-function Start-InstalledApp($action) {
-    $app = @($manifest.apps | Where-Object { $_.id -eq $action.Id })[0]
-    $inst = Get-InstalledApp -DisplayName $app.uninstallName -ExeName $app.exe -Entries $entries
-    if ($inst.Installed -and $inst.Exe -and (Test-Path -LiteralPath $inst.Exe)) {
-        Write-HariLog "$($action.Name): launching $($inst.Exe)"
-        Start-Process -FilePath $inst.Exe     # PC Manager's own first run handles the Hari's Gift move
+$welcomeDir = $env:HARI_APPS_WELCOME_DIR   # test hook
+if ($qo.Quiet) {
+    try {
+        if ($env:HARI_APPS_FAKE_ERROR) { throw $env:HARI_APPS_FAKE_ERROR }   # test hook: proves an unexpected error is exit 6, not 1
+        if ($AllowUnsigned) { Write-Output 'RESULT: FAILED (exit 3) - -AllowUnsigned is not allowed in quiet mode; signatures are always checked'; exit 3 }
+        $guiOnly = @(); if ($NoGui) { $guiOnly += '-NoGui' }; if ($WithHariAI) { $guiOnly += '-WithHariAI' }; if ($Offline) { $guiOnly += '-Offline' }
+        if ($guiOnly.Count) { Write-Output "RESULT: FAILED (exit 3) - $($guiOnly -join ', ') only apply to the window and are not allowed in quiet mode (quiet mode is always stick-only)"; exit 3 }
+        $LogPath = $(if ($requestedLog) { $requestedLog } else { Resolve-HariQuietLogPath $StickRoot })
+        Set-HariLogPath $LogPath
+        Write-HariLog ('--- quiet ' + $(if ($optDry) { 'dry run' } else { 'install' }) + ', apps: ' + $(if ($qo.Only.Count) { $qo.Only -join ', ' } else { 'all' }))
+        $q = Invoke-HariQuiet -StickRoot $StickRoot -Only $qo.Only -Entries $entries -DryRun:$optDry -NoSensors:$optNoSensors -NoOpen:$optNoOpen -NoCenter:$optNoCenter -WelcomeName $welcomeName -WelcomeDir $welcomeDir
+        foreach ($ln in $q.Lines) { Write-Output $ln }
+        Write-Output "Log: $LogPath"
+        exit $q.ExitCode
+    } catch {
+        # anything unexpected is a launcher error (6), never reported as "an installer failed" (1)
+        $msg = ConvertTo-HariSafeText $_.Exception.Message 300
+        try { Write-HariLog "launcher error: $msg" } catch { }
+        Write-Output "RESULT: FAILED (exit 6) - launcher error: $msg"
+        exit 6
     }
 }
 
+# Sensors / centred icons / open the apps, after a successful install. Never fails the install; returns the lines to show.
+function Invoke-LauncherPost($results, [scriptblock]$Pump = { }) {
+    $ids = @($results | Where-Object { $_.Result -eq 'installed' } | ForEach-Object { $_.Id })
+    if (-not $ids.Count) { return @() }
+    $pi = Invoke-HariPostInstall -InstalledIds $ids -Entries $entries -NoSensors:$optNoSensors -NoOpen:$optNoOpen -NoCenter:$optNoCenter -Pump $Pump -WelcomeName $welcomeName -WelcomeDir $welcomeDir
+    return @($pi.Lines)
+}
 function Show-Report($state, $results) {
     Write-Output '=== Hari Apps (dry run) ==='
     Write-Output ("Stick folder : {0}" -f $StickRoot)
@@ -64,12 +105,14 @@ $manifest = $state.Manifest
 
 # ---------------- no window ----------------
 if ($NoGui) {
-    $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($WithHariAI -and $_.Id -eq 'hariai') } | ForEach-Object { $_.Id })
-    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$DryRun -AllowUnsigned:$AllowUnsigned `
-        -AfterInstall { param($a) Start-InstalledApp $a } -Say { param($t) Write-Host $t }
-    if ($DryRun) { Show-Report $state $results } else { $results | Format-Table -AutoSize | Out-String | Write-Output }
-    if ($results | Where-Object { $_.Result -in 'REFUSED', 'FAILED' }) { exit 1 }
-    exit 0
+    try {
+        $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($WithHariAI -and $_.Id -eq 'hariai') } | ForEach-Object { $_.Id })
+        $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$optDry -AllowUnsigned:$AllowUnsigned -Say { param($t) Write-Host $t }
+        if ($optDry) { Show-Report $state $results } else { $results | Format-Table -AutoSize | Out-String | Write-Output }
+        if ($results | Where-Object { $_.Result -in 'REFUSED', 'FAILED' }) { exit 1 }
+        if (-not $optDry) { foreach ($l in (Invoke-LauncherPost $results)) { Write-Output $l } }
+        exit 0
+    } catch { Write-Output "RESULT: FAILED (exit 6) - launcher error: $(ConvertTo-HariSafeText $_.Exception.Message 300)"; exit 6 }
 }
 
 # ---------------- Hari Signature window ----------------
@@ -85,7 +128,7 @@ else       { $T = @{ bg = '#eef1fb'; sf = '#ffffff'; bd = '#c9d1ee'; tx = '#141a
 $font = 'Segoe UI'
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = $(if ($DryRun) { 'Hari Apps (dry run)' } else { 'Hari Apps' }); $form.StartPosition = 'CenterScreen'; $form.ClientSize = New-Object System.Drawing.Size(560, 520)
+$form.Text = $(if ($optDry) { 'Hari Apps (dry run)' } else { 'Hari Apps' }); $form.StartPosition = 'CenterScreen'; $form.ClientSize = New-Object System.Drawing.Size(560, 520)
 $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false; $form.BackColor = C $T.bg; $form.ForeColor = C $T.tx
 $form.Font = New-Object System.Drawing.Font($font, 10)
 $ico = Join-Path $StickRoot 'hari-apps.ico'; if (Test-Path -LiteralPath $ico) { try { $form.Icon = New-Object System.Drawing.Icon($ico) } catch { } }
@@ -192,8 +235,8 @@ $btn.Add_Click({
     $sel = @($state.Actions | Where-Object { $_.Id -eq 'pc-manager' -or ($cards[$_.Id].Check -and $cards[$_.Id].Check.Checked) } | ForEach-Object { $_.Id })
     $say = { param($t) $msgL.Text = $t; [System.Windows.Forms.Application]::DoEvents() }
     Write-HariLog ('--- GUI install, selected: ' + ($sel -join ', '))
-    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$DryRun -AllowUnsigned:$AllowUnsigned `
-        -Pump { [System.Windows.Forms.Application]::DoEvents() } -Say $say -AfterInstall { param($a) Start-InstalledApp $a }
+    $results = Invoke-InstallPlan -Actions $state.Actions -Manifest $manifest -StickRoot $StickRoot -Select $sel -DryRun:$optDry -AllowUnsigned:$AllowUnsigned `
+        -Pump { [System.Windows.Forms.Application]::DoEvents() } -Say $say
     $bad = @($results | Where-Object { $_.Result -in 'REFUSED', 'FAILED' })
     if ($bad.Count) {
         $msgL.ForeColor = C $T.dn
@@ -201,7 +244,12 @@ $btn.Add_Click({
     } else {
         $done = @($results | Where-Object { $_.Result -eq 'installed' })
         $msgL.ForeColor = C $T.up
-        $msgL.Text = $(if ($done.Count) { 'Done. ' + (($done | ForEach-Object { $_.Name }) -join ' and ') + ' installed. You can close this window.' } else { $(if ($DryRun) { 'Dry run finished. Nothing was installed.' } else { 'Nothing needed installing.' }) })
+        $post = @()
+        if ($done.Count -and -not $optDry) {
+            $msgL.Text = 'Finishing up. If Windows asks, say Yes so PC Manager can turn on its sensors.'; [System.Windows.Forms.Application]::DoEvents()
+            $post = @(Invoke-LauncherPost $results { [System.Windows.Forms.Application]::DoEvents() })
+        }
+        $msgL.Text = $(if ($done.Count) { 'Done. ' + (($done | ForEach-Object { $_.Name }) -join ' and ') + ' installed. You can close this window.' + $(if ($post.Count) { "`n" + ($post -join '; ') } else { '' }) } else { $(if ($optDry) { 'Dry run finished. Nothing was installed.' } else { 'Nothing needed installing.' }) })
     }
     $script:state = Get-HariAppsState -StickRoot $StickRoot -Entries $entries -Online:$false
     $script:Installing = $false

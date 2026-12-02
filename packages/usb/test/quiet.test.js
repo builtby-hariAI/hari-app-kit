@@ -33,12 +33,39 @@ test('INSTALL-WITH-AI.md: written for an agent with the command, trust rule, exi
   assert.ok(md.includes('Follow INSTALL-WITH-AI.md on this USB stick'));
   assert.ok(md.includes('Install Hari Apps.cmd" /quiet'));
   assert.ok(md.includes('/only pcm'));
-  for (const n of [0, 1, 2, 3, 4, 5]) assert.ok(md.includes(`| ${n} |`), `exit code row ${n}`);
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(md.includes(`| ${n} |`), `exit code row ${n}`);
   assert.match(md, /never disable, skip or work around the signature check/i);
   assert.match(md, /no admin/i);
   assert.match(md, /no network downloads/i);
   assert.match(md, /\*\*Stop\.\*\*/);
   assert.doesNotMatch(md, /[A-Za-z]:\\Users\\|claude|anthropic/i, 'nothing machine-specific, no AI credit');
+});
+
+test('INSTALL-WITH-AI.md: says plainly what is and is not signed, carries the hard rules, covers UAC and both setups', () => {
+  const md = read('INSTALL-WITH-AI.md');
+  assert.doesNotMatch(md, /signed launcher/i, 'must not claim a signed launcher');
+  assert.match(md, /NOT signed/);
+  assert.match(md, /only as trustworthy as the stick/i);
+  assert.match(md, /Hard rules:/);
+  assert.match(md, /one Windows approval prompt/i);
+  assert.match(md, /never try to click it/i);
+  assert.match(md, /click Yes yourself/i);
+  assert.ok(md.includes('Install Hari Apps.cmd') && md.includes('Install for <Name>.cmd'));
+  assert.ok(md.includes('%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'));
+  for (const s of ['/nosensors', '/noopen', '/nocenter', '/dryrun']) assert.ok(md.includes(s), s);
+});
+
+test('package.json: the test script uses a glob (node --test <directory> fails on Node 24)', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.ok(pkg.scripts && pkg.scripts.test, 'has a test script');
+  assert.match(pkg.scripts.test, /test\/\*\.test\.js/);
+  assert.doesNotMatch(pkg.scripts.test, /node --test test\/?$/);
+});
+
+test('no computer name is hard-coded in the scripts (profiles are data on the stick)', () => {
+  for (const f of [['launcher', 'Launcher.ps1'], ['launcher', 'HariApps.Core.ps1'], ['scripts', 'make-usb.ps1']]) {
+    assert.doesNotMatch(read(...f), /-PC\d/i, f.join('/'));
+  }
 });
 
 test('make-usb.ps1: Hari flavour only with -IncludeHariBuild; INSTALL-WITH-AI.md goes to the stick root', () => {

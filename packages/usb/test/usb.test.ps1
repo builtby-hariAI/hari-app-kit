@@ -11,7 +11,11 @@ $script:pass = 0; $script:fail = 0
 function Check([string]$Name, [bool]$Cond, [string]$Extra = '') {
     if ($Cond) { $script:pass++; "ok   $Name" } else { $script:fail++; "FAIL $Name $Extra" }
 }
-function Entry($name, $ver) { [pscustomobject]@{ Key = 'k'; Hive = 'user'; DisplayName = $name; DisplayVersion = $ver; InstallLocation = ''; UninstallString = '' } }
+# Our apps' real per-user uninstall keys (electron-builder: v5 UUID of the appId) and publisher. A look-alike needs ALL of them.
+$KEYS = @{ 'PC Manager' = 'f2ecb1fc-bd50-5ca5-8d8e-4a29d345d193'; 'HariAI' = '9537b5d6-c4e0-51b8-8bc3-48879930aeb8' }
+function Entry($name, $ver, $key = $null, $pub = 'Built by Hari', $hive = 'user', $unins = '') {
+    [pscustomobject]@{ Key = $(if ($key) { $key } else { $KEYS[$name] }); Hive = $hive; DisplayName = $name; DisplayVersion = $ver; Publisher = $pub; InstallLocation = ''; UninstallString = $unins; DisplayIcon = '' }
+}
 
 # A fake stick: Windows\ with stub "installers" that just write a marker file. markerDir collects what ran.
 function New-FakeStick([string]$Name, [string]$PcmVer, [string]$AiVer) {
@@ -47,11 +51,12 @@ Check 'ver: v-prefix equal' ((Compare-HariVersion 'v1.2.3' '1.2.3') -eq 0)
 Check 'ver: garbage is null' ($null -eq (Compare-HariVersion 'abc' '1.0.0'))
 
 # --- installed detection: electron-builder registers "<Product> <version>" ---
-$ebEntries = { @([pscustomobject]@{ Key = 'k1'; Hive = 'user'; DisplayName = 'PC Manager 0.2.0-beta.2'; DisplayVersion = '0.2.0-beta.2'; InstallLocation = ''; UninstallString = '' }) }
-$ia = Get-InstalledApp -DisplayName 'PC Manager' -ExeName 'PC Manager.exe' -Entries $ebEntries
-Check 'installed: "PC Manager 0.2.0-beta.2" counts as PC Manager' ($ia.Installed -and $ia.Version -eq '0.2.0-beta.2')
-$other = { @([pscustomobject]@{ Key = 'k2'; Hive = 'user'; DisplayName = 'PC Manager Helper'; DisplayVersion = '1.0.0'; InstallLocation = ''; UninstallString = '' }) }
-Check 'installed: "PC Manager Helper" does not count' (-not (Get-InstalledApp -DisplayName 'PC Manager' -Entries $other).Installed)
+$pcmKey = $KEYS['PC Manager']
+$ebEntries = { @((Entry 'PC Manager 0.2.0-beta.2' '0.2.0-beta.2' $pcmKey)) }
+$ia = Get-InstalledApp -DisplayName 'PC Manager' -ExeName 'PC Manager.exe' -UninstallKey $pcmKey -Publisher 'Built by Hari' -Entries $ebEntries
+Check 'installed: "PC Manager 0.2.0-beta.2" under our own key counts as PC Manager' ($ia.Installed -and $ia.Version -eq '0.2.0-beta.2' -and $ia.VersionKnown)
+$other = { @((Entry 'PC Manager Helper' '1.0.0' $pcmKey)) }
+Check 'installed: "PC Manager Helper" does not count' (-not (Get-InstalledApp -DisplayName 'PC Manager' -UninstallKey $pcmKey -Entries $other).Installed)
 
 # --- online: Windows PowerShell 5.1 Invoke-RestMethod returns a JSON array as ONE object ---
 $oneObj = { param($u) $rels = @([pscustomobject]@{ tag_name = 'v0.2.0-beta.2'; draft = $false; html_url = 'https://github.com/o/r/releases/tag/v0.2.0-beta.2'; assets = @() },
@@ -226,7 +231,7 @@ Check 'dry-run: nothing ran' (-not (Ran $s 'pc-manager') -and -not (Ran $s 'hari
 
 # --- 10 launcher -DryRun end to end (fake registry via env), exit code and output ---
 $fakeReg = Join-Path $tmp 'fake-uninstall.json'
-'[{"Key":"k","Hive":"user","DisplayName":"PC Manager","DisplayVersion":"0.1.0","InstallLocation":"","UninstallString":""}]' | Set-Content -LiteralPath $fakeReg
+'[{"Key":"f2ecb1fc-bd50-5ca5-8d8e-4a29d345d193","Hive":"user","DisplayName":"PC Manager","DisplayVersion":"0.1.0","Publisher":"Built by Hari","InstallLocation":"","UninstallString":""}]' | Set-Content -LiteralPath $fakeReg
 $env:HARI_APPS_FAKE_UNINSTALL = $fakeReg
 $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $usb 'launcher\Launcher.ps1') -StickRoot $s -DryRun -NoGui -Offline -AllowUnsigned -LogPath (Join-Path $tmp 'launcher.log') 2>&1 | Out-String
 $code = $LASTEXITCODE
@@ -318,13 +323,13 @@ Check 'quiet args: /only alone implies quiet' ($o.Quiet -and -not $o.Error)
 $o = Get-HariQuietOptions
 Check 'quiet args: nothing given -> interactive (not quiet)' (-not $o.Quiet -and -not $o.Error)
 Check 'quiet args: unknown app is an error' ((Get-HariQuietOptions -Rest @('/quiet', '/only', 'bogus')).Error -match 'unknown app')
-Check 'quiet args: unknown flag is an error' ((Get-HariQuietOptions -Rest @('/quiet', '/force')).Error -match 'unknown argument')
+Check 'quiet args: unknown flag is an error' ((Get-HariQuietOptions -Rest @('/quiet', '/bogus')).Error -match 'unknown argument')
 Check 'quiet args: /only without value is an error' ((Get-HariQuietOptions -Rest @('/quiet', '/only')).Error -match 'needs a value')
 
 # --- 10c quiet mode: install / skip / refuse / exit codes (fake stick, stub installers; signatures skipped only via -AllowUnsigned here) ---
 function Quiet([string]$Root, $entriesList, [string[]]$Only = @(), [switch]$AllowUnsigned, [scriptblock]$Runner) {
     $ent = { $entriesList }.GetNewClosure()
-    $p = @{ StickRoot = $Root; Only = $Only; Entries = $ent }
+    $p = @{ StickRoot = $Root; Only = $Only; Entries = $ent; NoSensors = $true; NoOpen = $true; NoCenter = $true }   # never touch the desktop from a test
     if ($AllowUnsigned) { $p.AllowUnsigned = $true }
     if ($Runner) { $p.Runner = $Runner }
     Invoke-HariQuiet @p
@@ -381,10 +386,10 @@ Check 'quiet: code path has no network calls and no app launch' ($qFn -notmatch 
 
 # --- 10d launcher -Quiet end to end (real Launcher.ps1 in a child PowerShell) ---
 $fakeReg2 = Join-Path $tmp 'fake-uninstall2.json'
-'[{"Key":"a","Hive":"user","DisplayName":"PC Manager","DisplayVersion":"0.2.0","InstallLocation":"","UninstallString":""},{"Key":"b","Hive":"user","DisplayName":"HariAI","DisplayVersion":"0.1.0","InstallLocation":"","UninstallString":""}]' | Set-Content -LiteralPath $fakeReg2
+'[{"Key":"f2ecb1fc-bd50-5ca5-8d8e-4a29d345d193","Hive":"user","DisplayName":"PC Manager","DisplayVersion":"0.2.0","Publisher":"Built by Hari","InstallLocation":"","UninstallString":""},{"Key":"9537b5d6-c4e0-51b8-8bc3-48879930aeb8","Hive":"user","DisplayName":"HariAI","DisplayVersion":"0.1.0","Publisher":"Built by Hari","InstallLocation":"","UninstallString":""}]' | Set-Content -LiteralPath $fakeReg2
 function RunLauncher([string]$Root, [string[]]$LArgs, [string]$Reg = '') {
     if ($Reg) { $env:HARI_APPS_FAKE_UNINSTALL = $Reg }
-    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $usb 'launcher\Launcher.ps1') -StickRoot $Root @LArgs 2>&1 | Out-String
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $usb 'launcher\Launcher.ps1') -StickRoot $Root @LArgs -NoSensors -NoOpen -NoCenter 2>&1 | Out-String
     $c = $LASTEXITCODE
     Remove-Item Env:\HARI_APPS_FAKE_UNINSTALL -ErrorAction SilentlyContinue
     [pscustomobject]@{ Code = $c; Out = $out }
@@ -431,19 +436,356 @@ $out = MakeUsb $t2 -Dry
 Check 'make-usb: friend HariAI build planned, Hari flavour left off' ($out -match 'Windows\\HariAI-Setup-0\.5\.0\.exe' -and $out -notmatch 'Windows\\HariAI-Hari-Setup' -and $out -match 'left OFF') $out
 Check 'make-usb: INSTALL-WITH-AI.md in the plan' ($out -match 'INSTALL-WITH-AI\.md\s+\[create\]') $out
 $out = MakeUsb $t2 -Dry -Hari
-Check 'make-usb -IncludeHariBuild: Hari flavour planned too' ($out -match 'Windows\\HariAI-Hari-Setup-0\.9\.0\.exe' -and $out -match 'Windows\\HariAI-Setup-0\.5\.0\.exe') $out
+Check 'make-usb -IncludeHariBuild: Hari flavour planned too, in its own folder' ($out -match "Hari's own build\\HariAI-Hari-Setup-0\.9\.0\.exe" -and $out -notmatch 'Windows\\HariAI-Hari-Setup' -and $out -match 'Windows\\HariAI-Setup-0\.5\.0\.exe') $out
 $out = MakeUsb $t2
 Check 'make-usb: real write puts the doc and the new cmd at the root' ((Test-Path -LiteralPath (Join-Path $t2 'INSTALL-WITH-AI.md')) -and ((Get-Content -LiteralPath (Join-Path $t2 'Install Hari Apps.cmd') -Raw) -match '/quiet|%\*')) $out
-Check 'make-usb: Hari flavour NOT copied by default and not in the manifest' (-not (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Hari-Setup-0.9.0.exe')) -and ((Get-Content -LiteralPath (Join-Path $t2 'Hari Apps\manifest.json') -Raw) -notmatch 'Hari-Setup') -and (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Setup-0.5.0.exe')))
+Check 'make-usb: Hari flavour NOT copied by default and not in the manifest' (-not (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Hari-Setup-0.9.0.exe')) -and -not (Test-Path -LiteralPath (Join-Path $t2 "Hari Apps\Hari's own build")) -and ((Get-Content -LiteralPath (Join-Path $t2 'Hari Apps\manifest.json') -Raw) -notmatch 'Hari-Setup') -and (Test-Path -LiteralPath (Join-Path $t2 'Hari Apps\Windows\HariAI-Setup-0.5.0.exe')))
 $out2 = MakeUsb $t2
 Check 'make-usb: second run is idempotent (cmd and doc identical)' ($out2 -match 'INSTALL-WITH-AI\.md\s+\[already there') $out2
 $t3 = Join-Path $tmp 'stick-b'; New-Item -ItemType Directory -Path $t3 | Out-Null
 [void](MakeUsb $t3 -Hari)
-Check 'make-usb -IncludeHariBuild copies it' (Test-Path -LiteralPath (Join-Path $t3 'Hari Apps\Windows\HariAI-Hari-Setup-0.9.0.exe'))
+$ownDir = Join-Path $t3 "Hari Apps\Hari's own build"
+Check "make-usb -IncludeHariBuild copies it into its own folder (Hari's own build), not Windows\" ((Test-Path -LiteralPath (Join-Path $ownDir 'HariAI-Hari-Setup-0.9.0.exe')) -and -not (Test-Path -LiteralPath (Join-Path $t3 'Hari Apps\Windows\HariAI-Hari-Setup-0.9.0.exe')))
+Check "make-usb: Hari's own build folder has the README" ((Get-Content -LiteralPath (Join-Path $ownDir 'README.txt') -Raw) -match "Hari's personal build\. Not for installing on this PC\.")
+$m3 = Get-Content -LiteralPath (Join-Path $t3 'Hari Apps\manifest.json') -Raw; $s3 = Get-Content -LiteralPath (Join-Path $t3 'Hari Apps\Windows\SHA256SUMS.txt') -Raw
+Check "make-usb: manifest.json and SHA256SUMS never reference Hari's own build" ($m3 -notmatch 'Hari-Setup|own build' -and $s3 -notmatch 'Hari-Setup|own build') ($m3 + $s3)
+$launcherText = (Get-ChildItem -LiteralPath (Join-Path $t3 'Hari Apps\Launcher') -Filter *.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
+Check "make-usb: the launcher scripts never reference Hari's own build" ($launcherText -notmatch 'own build|Hari-Setup')
+$outHari = MakeUsb $t3 -Dry -Hari
+Check "make-usb -IncludeHariBuild: the plan shows the own-build folder and its README" ($outHari -match "Hari's own build\\HariAI-Hari-Setup-0\.9\.0\.exe" -and $outHari -match "Hari's own build\\README\.txt") $outHari
 $t4 = Join-Path $tmp 'stick-c'; New-Item -ItemType Directory -Path $t4 | Out-Null
 Set-Content -LiteralPath (Join-Path $t4 'INSTALL-WITH-AI.md') -Value 'someone elses file'
 $out = MakeUsb $t4
 Check 'make-usb: a foreign INSTALL-WITH-AI.md is never overwritten' ($out -match 'not ours' -and (Get-Content -LiteralPath (Join-Path $t4 'INSTALL-WITH-AI.md') -Raw) -match 'someone elses') $out
+
+
+# ======================= security review fixes + Hari's choices =======================
+function Run51([string[]]$A, [hashtable]$Env = @{}) {
+    foreach ($k in $Env.Keys) { Set-Item -LiteralPath "Env:\$k" -Value $Env[$k] }
+    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass @A 2>&1 | Out-String; $c = $LASTEXITCODE
+    foreach ($k in $Env.Keys) { Remove-Item -LiteralPath "Env:\$k" -ErrorAction SilentlyContinue }
+    [pscustomobject]@{ Code = $c; Out = $o }
+}
+$ESC = [char]27; $RLO = [char]0x202E; $emptyReg = Join-Path $tmp 'empty-reg.json'; '[]' | Set-Content -LiteralPath $emptyReg
+$noDesk = @('/nosensors', '/noopen', '/nocenter')   # no test may ever touch the desktop, UAC or an app
+
+# --- 1 (critical) StickRoot default: the launcher and the root .cmd work with NO -StickRoot ---
+$prof = Join-Path $tmp 'testy.json'
+'{"name":"Testy","computerName":"TESTPC-9"}' | Set-Content -LiteralPath $prof
+$t5 = Join-Path $tmp 'stick-nr'; New-Item -ItemType Directory -Path $t5 | Out-Null
+function MakeUsb2([string]$T, [string[]]$Extra = @()) {
+    $ErrorActionPreference = 'Continue'
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $usb 'scripts\make-usb.ps1'), '-Target', $T, '-AllowUnsigned', '-PcmDist', $d2, '-HariAiDist', $d2, '-PcmGuides', (Join-Path $tmp 'none'), '-HariAiGuides', (Join-Path $tmp 'none'), '-IconFile', (Join-Path $tmp 'none.ico')) + $Extra
+    (& powershell.exe @a 2>&1 | Out-String)
+}
+$mk = MakeUsb2 $t5 @('-Profile', $prof)
+$launcher5 = Join-Path $t5 'Hari Apps\Launcher\Launcher.ps1'
+$regOk = Join-Path $tmp 'reg-ok.json'
+'[{"Key":"f2ecb1fc-bd50-5ca5-8d8e-4a29d345d193","Hive":"user","DisplayName":"PC Manager","DisplayVersion":"1.0.0","Publisher":"Built by Hari"},{"Key":"9537b5d6-c4e0-51b8-8bc3-48879930aeb8","Hive":"user","DisplayName":"HariAI","DisplayVersion":"0.5.0","Publisher":"Built by Hari"}]' | Set-Content -LiteralPath $regOk
+Push-Location $tmp   # a different working folder on purpose
+$r = Run51 (@('-File', $launcher5, '-DryRun', '-NoGui', '-Offline', '-AllowUnsigned', '-LogPath', (Join-Path $tmp 'nr1.log')) + $noDesk) @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
+Check 'no -StickRoot: launcher -DryRun -NoGui (the non-quiet dry-run path) works' ($r.Code -eq 0 -and $r.Out -match 'PC Manager\s+Install' -and $r.Out -match 'dry-run') $r.Out
+$r = Run51 (@('-File', $launcher5, '/quiet', '/dryrun', '-LogPath', (Join-Path $tmp 'nr2.log'))) @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
+Check 'no -StickRoot: launcher /quiet /dryrun finds the stick (unsigned -> exit 2 REFUSED, not a path error)' ($r.Code -eq 2 -and $r.Out -match 'REFUSED - .*signature' -and $r.Out -notmatch 'launcher error') $r.Out
+$r = Run51 (@('-File', $launcher5, '/quiet', '-LogPath', (Join-Path $tmp 'nr3.log'))) @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
+Check 'no -StickRoot: launcher /quiet works (already current -> exit 0)' ($r.Code -eq 0 -and $r.Out -match 'skipped' -and $r.Out -match 'RESULT: OK') $r.Out
+$cmd5 = Join-Path $t5 'Install Hari Apps.cmd'
+$r = Run51 @('-Command', "& '$cmd5' /quiet /dryrun; exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
+Check 'root .cmd /quiet /dryrun works with no -StickRoot (unsigned stick: exit 2, nothing installed)' ($r.Code -eq 2 -and $r.Out -match 'REFUSED' -and $r.Out -notmatch 'launcher error|not found') $r.Out
+$r = Run51 @('-Command', "& '$cmd5' /quiet; exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
+Check 'root .cmd /quiet works with no -StickRoot (already current -> exit 0)' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK') $r.Out
+$r = Run51 @('-Command', "& '$cmd5' -DryRun -NoGui -Offline -AllowUnsigned $($noDesk -join ' '); exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_UNINSTALL = $emptyReg }
+Check 'root .cmd -DryRun -NoGui works with no -StickRoot' ($r.Code -eq 0 -and $r.Out -match 'PC Manager') $r.Out
+Pop-Location
+Check 'launcher: StickRoot is computed in the body, the param default is empty' ((Get-Content -LiteralPath (Join-Path $usb 'launcher\Launcher.ps1') -Raw) -match "\[string\]\`$StickRoot = ''" -and (Get-Content -LiteralPath (Join-Path $usb 'launcher\Launcher.ps1') -Raw) -notmatch 'StickRoot = \(Split-Path')
+
+# --- 2 one read of the signed manifest ---
+$sandbox = Join-Path $tmp 'sig1'; New-Item -ItemType Directory -Path $sandbox | Out-Null
+$ym = Join-Path $sandbox 'm.yml'; Set-Content -LiteralPath $ym -Value "version: 0.2.0`nhariAppId: 'builtby-hariAI/PC-Manager'`n" -NoNewline
+$ys = $ym + '.sig'
+if ($node) {
+    $sigPub = (& node $signerJs $onKey $ym $ys).Trim()
+    $vm = Read-HariVerifiedManifest $ym $ys $sigPub -OnVerified { Set-Content -LiteralPath $ym -Value "version: 9.9.9`nhariAppId: 'evil/evil'`n" -NoNewline }
+    Check 'manifest read once: text comes from the verified bytes even if the file is swapped right after verification' ($vm.Ok -and $vm.Text -match 'version: 0\.2\.0' -and $vm.Text -notmatch '9\.9\.9') $vm.Text
+    Set-Content -LiteralPath $ym -Value "version: 0.2.0`nhariAppId: 'builtby-hariAI/PC-Manager'`n" -NoNewline
+    $bom = [byte[]](0xEF, 0xBB, 0xBF) + [Text.Encoding]::UTF8.GetBytes("version: 0.2.0`n"); [IO.File]::WriteAllBytes($ym, $bom)
+    $null = & node $signerJs $onKey $ym $ys
+    $vm = Read-HariVerifiedManifest $ym $ys $sigPub
+    Check 'manifest read once: UTF-8 with BOM decodes and the first line still parses' ($vm.Ok -and $vm.Text -match '(?m)^version: 0\.2\.0')
+}
+$coreSrc2 = Get-Content -LiteralPath (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw
+foreach ($fn in 'Test-SignedRelease', 'Get-OnlineInstaller') {
+    $body = [regex]::Match($coreSrc2, "(?s)function $fn .*?\r?\n\}\r?\n").Value
+    Check "manifest read once: $fn has no second Get-Content read" ($body.Length -gt 200 -and $body -notmatch 'Get-Content|ReadAllText\(\$mf|ReadAllText\(\$yml')
+}
+
+# --- signed fake stick (test key) for the staging / quiet tests ---
+function New-SignedStick([string]$Name, [string]$PcmVer = '0.2.0', [string]$AiVer = '0.1.0') {
+    $root = New-FakeStick $Name $PcmVer $AiVer
+    $m = Get-Content (Join-Path $root 'manifest.json') -Raw | ConvertFrom-Json
+    foreach ($app in $m.apps) {
+        $inst = Join-Path $root ($app.file -replace '/', '\')
+        $b = [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash([IO.File]::ReadAllBytes($inst)))
+        $y = Join-Path $root ('Windows\' + $app.id + '-latest.yml')
+        Set-Content -LiteralPath $y -Value "version: $($app.version)`nhariAppId: '$($app.repo)'`nfiles:`n  - url: x`n    sha512: $b`n" -NoNewline
+        $script:signedPub = (& node $signerJs $onKey $y ($y + '.sig')).Trim()
+        $app | Add-Member -NotePropertyName signature -NotePropertyValue ([pscustomobject]@{ manifest = ('Windows/' + $app.id + '-latest.yml'); sig = ('Windows/' + $app.id + '-latest.yml.sig') })
+    }
+    $m | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'manifest.json') -Encoding UTF8
+    $root
+}
+$runsRoot = Join-Path $tmp 'runs'
+$hooks = $null
+function NewHooks { $h = @{ Calls = (New-Object System.Collections.ArrayList) }; $h }
+if ($node) {
+    $ss = New-SignedStick 'signed-q'
+    $script:HariUpdatePublicKey = $signedPub
+    $pcmExe = Join-Path $tmp 'fakeapp\PC Manager.exe'; $aiExe = Join-Path $tmp 'fakeapp\HariAI.exe'
+    New-Item -ItemType Directory -Path (Join-Path $tmp 'fakeapp') -Force | Out-Null; Set-Content $pcmExe 'x'; Set-Content $aiExe 'x'
+    $calls = New-Object System.Collections.ArrayList
+    $post = @{
+        Elevated = $false
+        ExeResolver = { param($id) if ($id -eq 'pc-manager') { $pcmExe } else { $aiExe } }.GetNewClosure()
+        SupportProbe = { param($e) $true }
+        SensorRunner = { param($e) [void]$calls.Add("sensors:$e"); [pscustomobject]@{ Outcome = 'on'; ExitCode = 0 } }.GetNewClosure()
+        Centerer = { param($n) [void]$calls.Add('center:' + ($n -join '+')); [pscustomobject]@{ Ok = $true; Detail = 'centered' } }.GetNewClosure()
+        Opener = { param($e) [void]$calls.Add("open:$e") }.GetNewClosure()
+    }
+    $seen = New-Object System.Collections.ArrayList
+    $runner = { param($p) [void]$seen.Add([pscustomobject]@{ Path = $p; Exists = (Test-Path -LiteralPath $p); Sha = (Get-FileSha256 $p); Dir = (Split-Path -Parent $p) }); 0 }.GetNewClosure()
+    $q = Invoke-HariQuiet -StickRoot $ss -Entries { @() } -Runner $runner -Post $post -TempRoot $runsRoot
+    Check 'staged: both installers installed from a signed stick, exit 0' ($q.ExitCode -eq 0 -and $seen.Count -eq 2) ($q.Lines -join ' | ')
+    Check 'staged: the runner got a COPY under the per-run folder, not the stick file' (@($seen | Where-Object { $_.Path.StartsWith($runsRoot, 'OrdinalIgnoreCase') -and -not $_.Path.StartsWith($ss, 'OrdinalIgnoreCase') -and (Split-Path -Leaf $_.Dir) -match '^[0-9a-f]{32}$' }).Count -eq 2) (($seen | ForEach-Object Path) -join ';')
+    $mm = Get-Content (Join-Path $ss 'manifest.json') -Raw | ConvertFrom-Json
+    Check 'staged: what ran is byte-identical to the manifest sha256' (@($seen | Where-Object { $_.Sha -in @($mm.apps | ForEach-Object { $_.sha256 }) }).Count -eq 2)
+    Check 'staged: the private run folder is deleted afterwards' (@(Get-ChildItem -LiteralPath $runsRoot -ErrorAction SilentlyContinue).Count -eq 0)
+    Check 'post: order is sensors, centre, open both; one line each' ((($calls -join ',') -match '^sensors:.*PC Manager\.exe,center:PC Manager\+HariAI,open:.*PC Manager\.exe,open:.*HariAI\.exe$') -and ($q.Lines -contains 'sensors: on') -and ($q.Lines -contains 'desktop icons: centered') -and ($q.Lines -contains 'opened: PC Manager, HariAI')) (($calls -join ',') + ' | ' + ($q.Lines -join ' | '))
+    Check 'post: the RESULT line stays last' ($q.Lines[-1] -eq 'RESULT: OK (exit 0)')
+
+    # TOCTOU on the staging function itself
+    $app0 = (Get-Content (Join-Path $ss 'manifest.json') -Raw | ConvertFrom-Json).apps[0]
+    $rd = New-HariRunDir -TempRoot $runsRoot
+    $g = Initialize-HariStagedInstaller -StickRoot $ss -App $app0 -RunDir $rd -AfterCopy { param($c) Add-Content -LiteralPath $c -Value 'rem evil' }
+    Check 'toctou: a copy changed after copying is refused (verified on the COPY)' (-not $g.Ok -and $g.Reason -match 'sha256') $g.Reason
+    Remove-HariRunDir $rd
+    $rd = New-HariRunDir -TempRoot $runsRoot
+    $stickFile = Join-Path $ss ($app0.file -replace '/', '\')
+    $g = Initialize-HariStagedInstaller -StickRoot $ss -App $app0 -RunDir $rd -AfterCopy { Add-Content -LiteralPath $stickFile -Value 'rem evil' }
+    Check 'toctou: the stick file changed after the copy does not matter, the verified copy is what runs' ($g.Ok -and (Get-FileSha256 $g.Path) -eq $app0.sha256 -and $g.Path -ne $stickFile)
+    Remove-HariRunDir $rd
+    # a swapped stick file before the copy is caught
+    $ss2 = New-SignedStick 'signed-q2'; $script:HariUpdatePublicKey = $signedPub
+    Add-Content -LiteralPath (Join-Path $ss2 'Windows\HariAI-Setup-0.1.0.cmd') -Value 'rem evil'
+    $seen.Clear(); $calls.Clear()
+    $q = Invoke-HariQuiet -StickRoot $ss2 -Entries { @() } -Runner $runner -Post $post -TempRoot $runsRoot
+    Check 'staged: a tampered installer still refuses everything (exit 2), nothing ran, no post step' ($q.ExitCode -eq 2 -and $seen.Count -eq 0 -and $calls.Count -eq 0 -and @(Get-ChildItem -LiteralPath $runsRoot -ErrorAction SilentlyContinue).Count -eq 0) ($q.Lines -join ' | ')
+
+    # --- 4 real quiet dry run ---
+    $ss3 = New-SignedStick 'signed-q3'; $script:HariUpdatePublicKey = $signedPub
+    $seen.Clear(); $calls.Clear()
+    $q = Invoke-HariQuiet -StickRoot $ss3 -Entries { @() } -Runner $runner -Post $post -TempRoot $runsRoot -DryRun
+    Check 'quiet dry run: verifies, prints the plan, installs nothing, exit 0' ($q.ExitCode -eq 0 -and $seen.Count -eq 0 -and $calls.Count -eq 0 -and -not (Ran $ss3 'pc-manager') -and ($q.Lines -join '|') -match 'would install 0\.2\.0' -and ($q.Lines -join '|') -match 'DRY RUN' -and ($q.Lines -join '|') -match 'after install: turn on PC Manager sensors' -and $q.Lines[-1] -eq 'RESULT: OK (exit 0)') ($q.Lines -join ' | ')
+    Check 'quiet dry run: no private folder was even created' (-not (Test-Path -LiteralPath $runsRoot) -or @(Get-ChildItem -LiteralPath $runsRoot).Count -eq 0)
+    $ssBad = New-SignedStick 'signed-q4'; $script:HariUpdatePublicKey = $signedPub
+    Add-Content -LiteralPath (Join-Path $ssBad 'Windows\PC-Manager-Setup-0.2.0.cmd') -Value 'rem evil'
+    $q = Invoke-HariQuiet -StickRoot $ssBad -Entries { @() } -DryRun -TempRoot $runsRoot
+    Check 'quiet dry run: a tampered installer is REFUSED (exit 2)' ($q.ExitCode -eq 2)
+
+    # --- post-install variants ---
+    function PostRun([hashtable]$Over = @{}, [string[]]$Ids = @('pc-manager', 'hariai'), [switch]$NoS, [switch]$NoO, [switch]$NoC, [string]$Welcome = '', [string]$WDir = '') {
+        $calls.Clear(); $p = @{} + $post; foreach ($k in $Over.Keys) { $p[$k] = $Over[$k] }
+        Invoke-HariPostInstall -InstalledIds $Ids -NoSensors:$NoS -NoOpen:$NoO -NoCenter:$NoC -WelcomeName $Welcome -WelcomeDir $WDir @p
+    }
+    $r = PostRun @{ SensorRunner = { param($e) [void]$calls.Add('sensors'); [pscustomobject]@{ Outcome = 'declined'; ExitCode = 1223 } }.GetNewClosure() }
+    Check 'sensors: UAC declined -> skipped with a note, apps still opened, never a failure' ($r.Sensors -eq 'skipped' -and ($r.Lines -join '|') -match 'sensors: skipped \(the Windows approval was declined' -and ($calls -join ',') -match 'open:')
+    $r = PostRun @{ SensorRunner = { param($e) [pscustomobject]@{ Outcome = 'failed'; ExitCode = 5 } } }
+    Check 'sensors: failed is reported as failed' ($r.Sensors -eq 'failed' -and ($r.Lines -join '|') -match 'sensors: failed \(exit 5\)')
+    $r = PostRun @{ SensorRunner = { param($e) [pscustomobject]@{ Outcome = 'timeout'; ExitCode = $null } } }
+    Check 'sensors: timeout is reported as failed' ($r.Sensors -eq 'failed' -and ($r.Lines -join '|') -match 'no answer')
+    $r = PostRun @{ SensorRunner = { param($e) throw 'boom' } }
+    Check 'sensors: a throwing runner is failed, the rest still runs' ($r.Sensors -eq 'failed' -and $r.Opened.Count -eq 2)
+    $r = PostRun -NoS
+    Check '/nosensors: runner never called' ($r.Sensors -eq 'skipped' -and -not ($calls -join ',').Contains('sensors:') -and ($r.Lines -join '|') -match 'sensors: skipped \(/nosensors\)')
+    $r = PostRun @{ SupportProbe = { param($e) $false } }
+    Check 'sensors: an older PC Manager without the switch is skipped with a note (switch never run)' ($r.Sensors -eq 'skipped' -and ($r.Lines -join '|') -match 'no --setup-sensors' -and -not ($calls -join ',').Contains('sensors:'))
+    $r = PostRun @{ ExeResolver = { param($id) '' } }
+    Check 'sensors/open: exe not found -> notes, no crash' ($r.Sensors -eq 'skipped' -and ($r.Lines -join '|') -match 'not found')
+    $r = PostRun -Ids @('hariai')
+    Check 'sensors: only PC Manager has sensors (HariAI alone prints no sensors line)' (($r.Lines -join '|') -notmatch 'sensors' -and $r.Opened.Count -eq 1)
+    $r = PostRun -NoO
+    Check '/noopen: nothing opened' ($r.Opened.Count -eq 0 -and -not ($calls -join ',').Contains('open:') -and ($r.Lines -join '|') -match 'open: skipped \(/noopen\)')
+    $r = PostRun -NoC
+    Check '/nocenter: centerer never called' (-not ($calls -join ',').Contains('center:') -and ($r.Lines -join '|') -match 'desktop icons: skipped \(/nocenter\)')
+    $r = PostRun @{ Centerer = { param($n) [pscustomobject]@{ Ok = $false; Detail = "shortcuts`nnot found" } } }
+    Check 'centre: failure is a note, apps still open' (($r.Lines -join '|') -match 'desktop icons: left as they are \(shortcuts not found\)' -and $r.Opened.Count -eq 2)
+    $r = PostRun @{ Centerer = { param($n) throw 'explorer gone' } }
+    Check 'centre: a throwing centerer is a note, never a failure' (($r.Lines -join '|') -match 'left as they are' -and $r.Opened.Count -eq 2)
+    $r = PostRun @{ Elevated = $true }
+    Check 'open: an elevated launcher never opens apps (they must open normal, not elevated)' ($r.Opened.Count -eq 0 -and ($r.Lines -join '|') -match 'administrator')
+    $r = PostRun @{ Opener = { param($e) throw 'cannot start' } }
+    Check 'open: a failing app start is a note' (($r.Lines -join '|') -match 'could not open')
+    $wd = Join-Path $tmp 'welcome1'
+    $r = PostRun -Welcome 'Testy' -WDir $wd
+    Check 'welcome.json: {"name":"..."} is written before the apps open' ((Get-Content -LiteralPath (Join-Path $wd 'welcome.json') -Raw) -eq '{"name":"Testy"}')
+    # the default resolver finds the app exe from the uninstall entry (electron-builder writes no InstallLocation)
+    $instDir = Join-Path $tmp 'Programs\PC Manager'; New-Item -ItemType Directory -Path $instDir -Force | Out-Null; Set-Content (Join-Path $instDir 'PC Manager.exe') 'x'
+    $ent = { @((Entry 'PC Manager 0.2.0' '0.2.0' $KEYS['PC Manager'] 'Built by Hari' 'user' ('"' + (Join-Path $instDir 'Uninstall PC Manager.exe') + '" /currentuser'))) }.GetNewClosure()
+    $calls.Clear()
+    $r = Invoke-HariPostInstall -InstalledIds @('pc-manager') -Entries $ent -NoSensors -NoCenter -Elevated $false -Opener { param($e) [void]$calls.Add("open:$e") }
+    Check 'post: default resolver finds the exe from the uninstall string' (($calls -join ',') -eq ('open:' + (Join-Path $instDir 'PC Manager.exe'))) ($calls -join ',')
+    # install fails -> no post
+    $seen.Clear(); $calls.Clear()
+    $ss5 = New-SignedStick 'signed-q5'; $script:HariUpdatePublicKey = $signedPub
+    $q = Invoke-HariQuiet -StickRoot $ss5 -Entries { @() } -Runner { param($p) 7 } -Post $post -TempRoot $runsRoot
+    Check 'post: a failed installer (exit 1) runs no sensors/centre/open step' ($q.ExitCode -eq 1 -and $calls.Count -eq 0)
+    # up-to-date -> nothing installed -> no post, no welcome
+    $q = Invoke-HariQuiet -StickRoot $ss5 -Entries { @((Entry 'PC Manager' '0.2.0'), (Entry 'HariAI' '0.1.0')) } -Post $post -TempRoot $runsRoot
+    Check 'post: nothing installed (all current) -> no post step' ($q.ExitCode -eq 0 -and $calls.Count -eq 0)
+    $script:HariUpdatePublicKey = $realKey
+}
+
+# real process test of the sensor runner: stub .cmd exit codes (hidden window, no console flash)
+$stubDir = Join-Path $tmp 'sensorstub'; New-Item -ItemType Directory -Path $stubDir | Out-Null
+foreach ($pair in @(@('ok', 0, 'on'), @('no', 1223, 'declined'), @('bad', 5, 'failed'))) {
+    $f = Join-Path $stubDir ($pair[0] + '.cmd'); Set-Content -LiteralPath $f -Value "@echo off`r`necho %* > `"$stubDir\$($pair[0]).args`"`r`nexit /b $($pair[1])" -Encoding ASCII
+}
+Check 'sensor runner: source starts the exe with --setup-sensors and waits (3 minute default)' ((Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match "'--setup-sensors'" -and (Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match 'TimeoutSec = 180')
+$sr = @{}
+foreach ($k in 'ok', 'no', 'bad') { $sr[$k] = Invoke-HariSensorSetup -Exe (Join-Path $stubDir "$k.cmd") -TimeoutSec 60 -Hidden }
+Check 'sensor runner: exit 0 = on, 1223 = declined, other = failed' ($sr.ok.Outcome -eq 'on' -and $sr.no.Outcome -eq 'declined' -and $sr.bad.Outcome -eq 'failed' -and (Get-Content (Join-Path $stubDir 'ok.args') -Raw) -match '--setup-sensors')
+$slow = Join-Path $stubDir 'slow.cmd'; Set-Content -LiteralPath $slow -Value "@echo off`r`nping -n 12 127.0.0.1 >nul" -Encoding ASCII
+Check 'sensor runner: too slow -> timeout (process killed)' ((Invoke-HariSensorSetup -Exe $slow -TimeoutSec 1 -Hidden).Outcome -eq 'timeout')
+
+# switch probe (older builds have no --setup-sensors)
+$pdir = Join-Path $tmp 'probe\PCM'; New-Item -ItemType Directory -Path (Join-Path $pdir 'resources') -Force | Out-Null
+Set-Content (Join-Path $pdir 'PC Manager.exe') 'x'
+Check 'probe: no asar -> unsupported' (-not (Test-HariSensorSwitchSupported (Join-Path $pdir 'PC Manager.exe')))
+[IO.File]::WriteAllBytes((Join-Path $pdir 'resources\app.asar'), [Text.Encoding]::ASCII.GetBytes('....old build....'))
+Check 'probe: asar without the switch -> unsupported' (-not (Test-HariSensorSwitchSupported (Join-Path $pdir 'PC Manager.exe')))
+$big = New-Object byte[] (1MB + 50); $nd = [Text.Encoding]::ASCII.GetBytes("--setup-sensors"); [Array]::Copy($nd, 0, $big, 1MB - 6, $nd.Length)   # straddles the 1 MB read boundary
+[IO.File]::WriteAllBytes((Join-Path $pdir 'resources\app.asar'), $big)
+Check 'probe: asar with the switch (across a read boundary) -> supported' (Test-HariSensorSwitchSupported (Join-Path $pdir 'PC Manager.exe'))
+
+# desktop centring: the IFolderView part is never run by tests; check the script and the wiring only
+$cs = Get-Content -LiteralPath (Join-Path $usb 'launcher\Center-DesktopIcons.ps1') -Raw
+Check 'center script: IFolderView SelectAndPositionItems, work area of the primary screen, auto-arrange only turned off if it was on' ($cs -match 'SelectAndPositionItems' -and $cs -match 'PrimaryScreen\.WorkingArea' -and $cs -match 'if \(auto == 0\)' -and $cs -match 'SetProcessDPIAware')
+Check 'center script: parses, and moves only the named items (default PC Manager + HariAI)' ($null -ne [scriptblock]::Create($cs) -and $cs -match "'HariAI,PC Manager'" -and $cs -match 'foreach \(var want in names\)')
+Check 'center: the launcher runs it STA in Windows PowerShell 5.1 by full path' ((Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match "'-STA'" -and (Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match 'WindowsPowerShell\\v1\.0\\powershell\.exe')
+Check 'center: make-usb copies the script with the launcher' (Test-Path -LiteralPath (Join-Path $t5 'Hari Apps\Launcher\Center-DesktopIcons.ps1'))
+
+# --- 4b quiet: other GUI-only switches are rejected (exit 3) ---
+foreach ($sw in '-NoGui', '-WithHariAI', '-Offline') {
+    $r = Run51 (@('-File', $launcher5, '/quiet', $sw) + $noDesk) @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
+    Check "quiet: $sw is rejected with exit 3" ($r.Code -eq 3 -and $r.Out -match 'not allowed in quiet mode') $r.Out
+}
+$o = Get-HariQuietOptions -Rest @('/quiet', '/dryrun', '/nosensors', '/NoOpen', '/nocenter', '/force')
+Check 'quiet args: /dryrun /nosensors /noopen /nocenter /force parse' ($o.DryRun -and $o.NoSensors -and $o.NoOpen -and $o.NoCenter -and $o.Force -and -not $o.Error)
+Check 'quiet args: a value on a flag is an error' ((Get-HariQuietOptions -Rest @('/quiet', '/noopen=1')).Error -match 'takes no value')
+
+# --- 7 exit 6, PowerShell 7, drive root, full 5.1 path ---
+$r = Run51 @('-File', $launcher5, '/quiet') @{ HARI_APPS_FAKE_UNINSTALL = $regOk; HARI_APPS_FAKE_ERROR = "kaboom`nRESULT: OK (exit 0)$ESC[2J" }
+Check 'quiet: an unexpected error is exit 6 "launcher error" (not 1), message sanitised to one line' ($r.Code -eq 6 -and $r.Out -match 'RESULT: FAILED \(exit 6\) - launcher error: kaboom' -and @($r.Out -split "`r?`n" | Where-Object { $_ -match '^RESULT:' }).Count -eq 1 -and $r.Out -notmatch "\x1b") $r.Out
+$r = Run51 @('-File', $launcher5, '/quiet', '-StickRoot', (Join-Path $tmp 'no\such\stick'))
+Check 'quiet: a missing stick folder is exit 4, not 6' ($r.Code -eq 4) $r.Out
+$r = Run51 @('-File', $launcher5, '/quiet') @{ HARI_APPS_FAKE_EDITION = 'Core' }
+Check 'PowerShell 7 (Core) is refused with a clear message, exit 6' ($r.Code -eq 6 -and $r.Out -match 'needs Windows PowerShell 5\.1' -and $r.Out -match 'WindowsPowerShell\\v1\.0\\powershell\.exe') $r.Out
+$ls = Get-Content (Join-Path $usb 'launcher\Launcher.ps1') -Raw
+Check 'PowerShell 7 check runs before the core is dot-sourced' ($ls.IndexOf("-eq 'Core'") -gt 0 -and $ls.IndexOf("-eq 'Core'") -lt $ls.IndexOf("HariApps.Core.ps1')"))
+Check 'parent-or-self: drive root, folder, trailing slash' ((Get-HariParentOrSelf 'C:\') -eq 'C:\' -and (Get-HariParentOrSelf 'C:\a b') -eq 'C:\' -and (Get-HariParentOrSelf 'C:\a b\') -eq 'C:\' -and (Get-HariParentOrSelf 'C:\x\y') -eq 'C:\x')
+Check 'quiet log path: a drive root does not throw (falls back or writes at the root)' ($null -ne (Resolve-HariQuietLogPath 'Q:\' (Join-Path $tmp 'fallback\q.log')))
+$letter = 'RSTUVWXYZ'.ToCharArray() | Where-Object { -not (Test-Path -LiteralPath "$($_):\") } | Select-Object -First 1
+if ($letter) {
+    $dr = Join-Path $tmp 'driveroot'; New-Item -ItemType Directory -Path $dr | Out-Null
+    Copy-Item -LiteralPath (Join-Path $t5 'Hari Apps\manifest.json') -Destination $dr
+    Copy-Item -LiteralPath (Join-Path $t5 'Hari Apps\Windows') -Destination (Join-Path $dr 'Windows') -Recurse
+    & subst.exe "$($letter):" $dr
+    try {
+        $r = Run51 (@('-File', $launcher5, '/quiet', '-StickRoot', "$($letter):\")) @{ HARI_APPS_FAKE_UNINSTALL = $regOk }
+        Check '-StickRoot E:\ (a drive root) works' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK' -and $r.Out -notmatch 'launcher error') $r.Out
+        Check 'drive root: the log is written at the root' (Test-Path -LiteralPath (Join-Path $dr 'Hari Apps install log.txt'))
+    } finally { & subst.exe "$($letter):" /D | Out-Null }
+}
+$cmdText = Get-Content -LiteralPath (Join-Path $usb 'scripts\make-usb.ps1') -Raw
+Check 'docs/cmd: 5.1 full path in the cmd and in INSTALL-WITH-AI.md' ($cmdText.Contains('%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe') -and ((Get-Content (Join-Path $usb 'INSTALL-WITH-AI.md') -Raw) -match [regex]::Escape('%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe')))
+
+# --- 8 big version numbers ---
+Check 'ver: a 30-digit major does not throw and sorts above 1' ((Compare-HariVersion '999999999999999999999999999999.0.0' '1.0.0') -eq 1)
+Check 'ver: huge pre-release number compares numerically' ((Compare-HariVersion '1.0.0-beta.99999999999999999999' '1.0.0-beta.2') -eq 1 -and (Compare-HariVersion '1.0.0-beta.99999999999999999998' '1.0.0-beta.99999999999999999999') -eq -1)
+Check 'ver: leading zeros equal' ((Compare-HariVersion '1.02.0' '1.2.0') -eq 0)
+
+# --- 6 who counts as our app ---
+Check 'identity: the hardcoded GUIDs equal electron-builder''s v5 UUID of the appIds' ((ConvertTo-HariAppGuid 'com.builtbyhari.pcmanager') -eq $KEYS['PC Manager'] -and (ConvertTo-HariAppGuid 'com.builtbyhari.hariai') -eq $KEYS['HariAI'])
+$pcmApp = [pscustomobject]@{ id = 'pc-manager' }
+function Found($entry) { (Find-HariApp $pcmApp ({ @($entry) }.GetNewClosure())) }
+Check 'identity: Huawei "PC Manager" (other key, other publisher) is NOT ours' (-not (Found (Entry 'PC Manager' '1.0' 'HuaweiPCManager' 'Huawei Technologies')).Installed)
+Check 'identity: a spoofed key named like our app but another key is not ours' (-not (Found (Entry 'PC Manager' '9.9.9' 'spoof')).Installed)
+Check 'identity: right name and key but a foreign publisher is not ours' (-not (Found (Entry 'PC Manager' '0.2.0' $null 'Evil Corp')).Installed)
+Check 'identity: right key and publisher in the MACHINE hive is not the per-user install' (-not (Found (Entry 'PC Manager' '0.2.0' $null 'Built by Hari' 'machine')).Installed)
+Check 'identity: our own key + publisher is found' ((Found (Entry 'PC Manager 0.2.0-beta.3' '0.2.0-beta.3' $KEYS['PC Manager'])).Installed)
+$unk = Found (Entry 'PC Manager' 'garbage')
+Check 'identity: an unreadable DisplayVersion on our own key is "unknown", flagged' ($unk.Installed -and -not $unk.VersionKnown)
+$actUnk = Get-AppAction -App ([pscustomobject]@{ id = 'pc-manager'; name = 'PC Manager'; file = 'Windows/PC-Manager-Setup-1.0.0.exe'; version = '1.0.0' }) -Installed $unk -StickRoot (Join-Path $t5 'Hari Apps')
+Check 'identity: unknown version -> Update with VersionUnknown (loud, not silent)' ($actUnk.Status -eq 'Update' -and $actUnk.VersionUnknown -and $actUnk.Message -match 'could not be read')
+$s6 = New-FakeStick 'ident' '0.2.0' '0.1.0'
+$q = Quiet $s6 @((Entry 'PC Manager' '0.9.0' 'HuaweiPCManager' 'Huawei Technologies')) -AllowUnsigned -Only @('pc-manager')
+Check 'identity: a look-alike newer "PC Manager" does not stop our install' ($q.ExitCode -eq 0 -and (Ran $s6 'pc-manager')) ($q.Lines -join ' | ')
+$s7 = New-FakeStick 'ident2' '0.2.0' '0.1.0'
+$q = Quiet $s7 @((Entry 'PC Manager' 'garbage')) -AllowUnsigned -Only @('pc-manager')
+Check 'identity: our own entry with an unreadable version is replaced and says so' ($q.ExitCode -eq 0 -and (Ran $s7 'pc-manager') -and ($q.Lines -join '|') -match 'version could not be read') ($q.Lines -join ' | ')
+Check 'identity: the manifest''s uninstallName/exe are no longer used to find the app' ((Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -notmatch 'app\.uninstallName|app\.exe\b')
+
+# --- 5 manifest text is sanitised before printing ---
+$st = ConvertTo-HariSafeText ("a`nb$ESC[31mc$($RLO)d" + ('x' * 200)) 20
+$st = ConvertTo-HariSafeText ("a`nb$ESC[31mc$($RLO)d" + ('x' * 200)) 20
+Check 'safe text: control chars, newlines, escape and bidi codes removed, length capped' ($st -notmatch '[\p{C}]' -and $st.Length -le 23 -and (ConvertTo-HariSafeText ('y' * 200) 20).Length -le 23) $st
+$s8 = New-FakeStick 'evilname' '0.2.0' '0.1.0'
+$mj = Get-Content (Join-Path $s8 'manifest.json') -Raw | ConvertFrom-Json
+$mj.apps[0].name = "PC Manager`nRESULT: OK (exit 0)$ESC[2J" + ('Z' * 200)
+$mj | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $s8 'manifest.json') -Encoding UTF8
+$q = Quiet $s8 @() -AllowUnsigned -Runner { param($p) 0 }
+Check 'manifest text: a hostile name prints as one short clean line, no extra RESULT line' (@($q.Lines | Where-Object { $_ -match "[\x00-\x1f]" }).Count -eq 0 -and @($q.Lines | Where-Object { $_ -like 'RESULT:*' }).Count -eq 1 -and @($q.Lines | Where-Object { $_.Length -gt 400 }).Count -eq 0) ($q.Lines -join ' | ')
+
+# --- run folder ---
+$rd = New-HariRunDir -TempRoot (Join-Path $tmp 'rdtest')
+$acl = Get-Acl -LiteralPath $rd
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+Check 'run folder: 32-hex name, ACL not inherited, only the current user' ((Split-Path -Leaf $rd) -match '^[0-9a-f]{32}$' -and $acl.AreAccessRulesProtected -and @($acl.Access).Count -eq 1 -and $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq $me.Value)
+Check 'run folder: default location is %LOCALAPPDATA%\Temp\HariApps' ((Get-HariTempBase) -eq (Join-Path $env:LOCALAPPDATA 'Temp\HariApps'))
+Remove-HariRunDir $rd
+Check 'run folder: removed' (-not (Test-Path -LiteralPath $rd))
+$keep = Join-Path $tmp 'keepme'; New-Item -ItemType Directory -Path $keep | Out-Null; Set-Content (Join-Path $keep 'f.txt') 'x'
+Remove-HariRunDir $keep
+Check 'run folder: a folder not named like ours is never deleted' (Test-Path -LiteralPath (Join-Path $keep 'f.txt'))
+$app0 = [pscustomobject]@{ name = 'X'; file = '..\..\evil.exe'; sha256 = ('0' * 64) }
+Check 'manifest paths: a file outside the stick folder is refused' ((Initialize-HariStagedInstaller -StickRoot (Join-Path $tmp 'stick-nr') -App $app0 -NoCopy).Reason -match 'not inside')
+
+# --- two setups: Install Hari Apps.cmd + Install for <Name>.cmd (profile data only; no names in the repo) ---
+Check 'profile: make-usb writes one root .cmd per profile and the profile data file' ((Test-Path -LiteralPath (Join-Path $t5 'Install for Testy.cmd')) -and (Test-Path -LiteralPath $cmd5) -and (Get-Content -LiteralPath (Join-Path $t5 'Hari Apps\profiles\testy.json') -Raw) -match '"computerName":"TESTPC-9"') $mk
+$pc = Get-Content -LiteralPath (Join-Path $t5 'Install for Testy.cmd') -Raw
+Check 'profile: the per-person cmd passes -Profile and uses the 5.1 full path; the generic cmd has no profile' ($pc -match '-Profile testy\.json' -and $pc -match 'WindowsPowerShell\\v1\.0\\powershell\.exe' -and (Get-Content -LiteralPath $cmd5 -Raw) -notmatch '-Profile')
+$wd2 = Join-Path $tmp 'welcome2'
+$r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun') @{ HARI_APPS_FAKE_COMPUTERNAME = 'OTHER-PC'; HARI_APPS_FAKE_UNINSTALL = $regOk }
+Check 'profile: on another PC it stops with exit 7 and the plain message' ($r.Code -eq 7 -and $r.Out -match "This setup is for Testy's PC; use Install Hari Apps\.cmd instead") $r.Out
+$r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun', '/force') @{ HARI_APPS_FAKE_COMPUTERNAME = 'OTHER-PC'; HARI_APPS_FAKE_UNINSTALL = $regOk }
+Check 'profile: /force runs on another PC' ($r.Code -eq 0 -and $r.Out -match 'RESULT: OK') $r.Out
+$r = Run51 @('-File', $launcher5, '-Profile', 'testy.json', '/quiet', '/dryrun') @{ HARI_APPS_FAKE_COMPUTERNAME = 'testpc-9'; HARI_APPS_FAKE_UNINSTALL = $regOk }
+Check 'profile: the right PC (case-insensitive) runs' ($r.Code -eq 0) $r.Out
+$r = Run51 @('-Command', "& '$(Join-Path $t5 'Install for Testy.cmd')' /quiet /dryrun; exit `$LASTEXITCODE") @{ HARI_APPS_FAKE_COMPUTERNAME = 'OTHER-PC' }
+Check 'profile: the per-person root .cmd stops on another PC (exit 7)' ($r.Code -eq 7) $r.Out
+$r = Run51 @('-File', $launcher5, '-Profile', '..\x.json', '/quiet')
+Check 'profile: a bad profile name is refused (exit 4)' ($r.Code -eq 4)
+$r = Run51 @('-File', $launcher5, '-Profile', 'nope.json', '/quiet')
+Check 'profile: a missing profile file is refused (exit 4)' ($r.Code -eq 4)
+$pf = Read-HariProfile (Join-Path $t5 'Hari Apps') 'testy.json'
+Check 'profile: reads name and computer name' ($pf.Ok -and $pf.Name -eq 'Testy' -and (Test-HariProfileComputer $pf 'testpc-9') -and -not (Test-HariProfileComputer $pf 'X'))
+Check 'profile: the generic cmd does not hard-code a PC' ((Get-Content -LiteralPath $cmd5 -Raw) -notmatch 'COMPUTERNAME')
+$badp = Join-Path $tmp 'badprofile.json'; '{"name":"Bad\"; calc","computerName":"X Y"}' | Set-Content $badp
+New-Item -ItemType Directory -Path (Join-Path $tmp 'stick-badp') | Out-Null
+$mkb = MakeUsb2 (Join-Path $tmp 'stick-badp') @('-Profile', $badp)
+Check 'profile: make-usb rejects a name or computer name with odd characters' ($mkb -match 'must be')
+$rootRepo = Split-Path -Parent (Split-Path -Parent $usb)
+$leak = @(Get-ChildItem -LiteralPath $usb -Recurse -File -Include *.ps1, *.md, *.js, *.json, *.cmd -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules|\\\.git\\' } | Select-String -Pattern ('Said' + 'arsh') -SimpleMatch -List)
+Check 'profile: no person''s name or PC name anywhere in the repo (profiles are data on the stick)' ($leak.Count -eq 0) (($leak | ForEach-Object Path) -join ';')
 
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 "`n$script:pass passed, $script:fail failed"

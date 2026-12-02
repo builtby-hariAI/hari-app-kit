@@ -28,18 +28,21 @@ never to do. The human only says: "Follow INSTALL-WITH-AI.md on this USB stick."
 "E:\Install Hari Apps.cmd" /quiet /only pcm       just PC Manager (or /only hariai)
 ```
 
-- Per-user, no admin. Uses only what is on the stick; it never touches the network and never launches the apps.
+- Per-user, no admin. Uses only what is on the stick; it never touches the network. After a successful install it opens the installed apps (unless `/noopen`).
 - Every installer is verified (SHA-256 and the Ed25519 signature) BEFORE anything runs. One mismatch means nothing is installed.
   `-AllowUnsigned` is rejected in quiet mode.
 - Apps already at the same or a newer version are skipped (never a downgrade). Running it twice is safe.
 - Output is one line per app plus `RESULT: OK (exit 0)` and the log path. The log is `Hari Apps install log.txt` at the stick root
   (or `%LOCALAPPDATA%\HariApps\quiet-install.log` if the stick is read-only).
 - Exit codes: 0 ok, 1 an installer failed, 2 verification refused, 3 bad arguments, 4 stick problem or app not on the stick,
-  5 another install is running.
+  5 another install is running, 6 launcher error (unexpected, or PowerShell 7), 7 per-person setup on the wrong PC.
+- `/dryrun` verifies and prints the plan only. `/nosensors`, `/noopen`, `/nocenter` skip the after-install steps (PC Manager sensors with one Windows approval the human clicks, centred desktop icons, open both apps).
+- `-Profile <json>` (repeatable) on `make-usb.ps1` adds `Install for <Name>.cmd` (only runs on the profile's computer unless `/force`). Profile files are data on the stick; no name is in the scripts.
+- Installers are copied to `%LOCALAPPDATA%\Temp\HariApps\<guid>` (current user only), verified there and run from there. Windows PowerShell 5.1 only: `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`.
 - With no arguments the normal window opens, unchanged.
 
 ## Which HariAI goes on the stick
 
 `make-usb.ps1` copies the friend build (`HariAI-Setup-<ver>.exe`). Hari's own flavour (`HariAI-Hari-Setup-<ver>.exe`) is ignored unless you
-pass `-IncludeHariBuild`; even then it is only copied into `Windows\`, and the launcher never installs it. Re-running `make-usb.ps1` on an
+pass `-IncludeHariBuild`; even then it is only kept in `Hari Apps\Hari's own build\` (with a README), and the launcher, manifest and SHA256SUMS never mention it. Re-running `make-usb.ps1` on an
 existing stick refreshes the root `.cmd` and `INSTALL-WITH-AI.md` only when they are older copies of ours; anything else at the root is left alone.

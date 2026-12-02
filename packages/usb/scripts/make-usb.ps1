@@ -1,5 +1,6 @@
 # Built by Hari - MIT License
 # Builds the Hari Apps USB stick. ADDITIVE ONLY: creates <Target>\Hari Apps\ and two files at the root ("Install Hari Apps.cmd", "INSTALL-WITH-AI.md").
+# The launcher folder is copied whole (Launcher.ps1, HariApps.Core.ps1, Center-DesktopIcons.ps1).
 # It never deletes, renames or edits anything else on the stick.
 #   scripts\make-usb.ps1 -Target D:\ -DryRun     show the planned tree, write nothing
 #   scripts\make-usb.ps1 -Target D:\             write it
@@ -12,8 +13,9 @@ param(
     [string]$PcmGuides = '',
     [string]$HariAiGuides = '',
     [string]$IconFile = '',
+    [string[]]$Profile = @(),   # path(s) of a profile JSON {name, computerName}: one root "Install for <Name>.cmd" per profile, only for that PC
     [switch]$IncludePortable,
-    [switch]$IncludeHariBuild,   # also copy HariAI-Hari-Setup-<ver>.exe (Hari's own flavour) into Windows\ ; NOT for a friend's stick, and the launcher never installs it
+    [switch]$IncludeHariBuild,   # also keep a copy of HariAI-Hari-Setup-<ver>.exe (Hari's own flavour) in "Hari Apps\Hari's own build\" ; NOT for a friend's stick. The launcher, manifest.json and SHA256SUMS never mention it.
     [switch]$AllowUnsigned,   # development only: allow a build without a verified .sig (the launcher will still refuse it)
     [int]$HeadroomMB = 50
 )
@@ -49,6 +51,7 @@ $apps = @(
        build = (Find-Build $HariAiDist '^HariAI-Setup-(\d.*)\.exe$'); optional = $true; signature = $null }   # the friend build; HariAI-Hari-Setup-* never matches
 )
 $hariBuild = $null
+$hariFolder = "Hari's own build"   # its own folder, away from Windows\ : nothing the launcher reads lives there
 if ($IncludeHariBuild) { $hariBuild = Find-Build $HariAiDist '^HariAI-Hari-Setup-(\d.*)\.exe$' }
 
 # ---- plan: list of (source, relative destination) ----
@@ -74,7 +77,7 @@ foreach ($a in $apps) {
         foreach ($pt in Get-ChildItem -LiteralPath $b.Dir -File -Filter '*-portable.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [regex]::Escape($b.Version) }) { Add-Copy $pt.FullName ('Windows\' + $pt.Name) }
     }
 }
-if ($hariBuild) { Add-Copy $hariBuild.File.FullName ('Windows\' + $hariBuild.File.Name) }
+if ($hariBuild) { Add-Copy $hariBuild.File.FullName ($hariFolder + '\' + $hariBuild.File.Name) }
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $usbDir 'launcher') -File -Filter '*.ps1') { Add-Copy $f.FullName ('Launcher\' + $f.Name) }
 if ($IconFile -and (Test-Path -LiteralPath $IconFile)) { Add-Copy $IconFile 'hari-apps.ico' }
 
@@ -165,7 +168,21 @@ $aiDocName = 'INSTALL-WITH-AI.md'
 $aiDocSrc = Join-Path $usbDir $aiDocName
 $aiDoc = $null
 if (Test-Path -LiteralPath $aiDocSrc) { $aiDoc = ([IO.File]::ReadAllText($aiDocSrc) -replace "`r?`n", "`r`n") }
+# ---- per-person setups: one profile file + one root .cmd each (names come from the data files, never from these scripts) ----
+$profiles = @()
+foreach ($pp in @($Profile | Where-Object { $_ })) {
+    if (-not (Test-Path -LiteralPath $pp -PathType Leaf)) { throw "Profile file $pp not found" }
+    $j = Get-Content -LiteralPath $pp -Raw -Encoding UTF8 | ConvertFrom-Json
+    $pn = ([string]$j.name).Trim(); $pc = ([string]$j.computerName).Trim()
+    if ($pn -notmatch '^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,38}$') { throw "Profile ${pp}: name must be 1-39 letters, digits, spaces, dots, dashes or underscores" }
+    if ($pc -notmatch '^[A-Za-z0-9-]{1,15}$') { throw "Profile ${pp}: computerName must be 1-15 letters, digits or dashes" }
+    $slug = ($pn.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $slug) { throw "Profile ${pp}: name has no usable letters" }
+    $profiles += [pscustomobject]@{ Name = $pn; Computer = $pc; Slug = $slug; File = "$slug.json"; CmdName = "Install for $pn.cmd"
+        Json = (ConvertTo-Json -InputObject ([ordered]@{ name = $pn; computerName = $pc }) -Compress)
+        Cmd = ($rootCmd.Replace('-File "%~dp0Hari Apps\Launcher\Launcher.ps1"', '-File "%~dp0Hari Apps\Launcher\Launcher.ps1" -Profile ' + $slug + '.json') -replace "rem Double-click:", "rem Setup for one person's PC (it stops on any other PC unless /force). Double-click:") }
+}
 $macReadme = "Built by Hari - MIT License`r`n`r`nMac builds (.dmg) will be copied here from the Mac mini later.`r`nFor now use the Windows installer on a Windows PC, or download the Mac app from the GitHub Releases page.`r`n"
+$hariReadme = "Hari's personal build. Not for installing on this PC.`r`n"
 $desktopIni = "[.ShellClassInfo]`r`nIconResource=hari-apps.ico,0`r`nInfoTip=Hari Apps: install and update`r`n"
 
 $manifestApps = @()
@@ -182,6 +199,8 @@ foreach ($a in $apps) {
     $manifestApps += [pscustomobject]$entry
 }
 $manifestJson = ([ordered]@{ schema = 1; generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); apps = $manifestApps } | ConvertTo-Json -Depth 5)
+# Hari's own build is a private keepsake: it must never be listed where the launcher (or an AI agent) could read it as an installer.
+if ($manifestJson -match "Hari-Setup|own build" -or ($sumLines -join "`n") -match "Hari-Setup|own build") { throw "Hari's own build leaked into manifest.json or SHA256SUMS; refusing to write the stick" }
 
 # ---- space check ----
 $need = ($copies | Measure-Object Size -Sum).Sum + ($guideFiles | ForEach-Object { $_.Html.Length } | Measure-Object -Sum).Sum + ($HeadroomMB * 1MB)
@@ -200,6 +219,16 @@ if (Test-Path -LiteralPath $rootCmdPath) {
     else { throw "$rootCmdPath already exists with different content; refusing to overwrite it" }
 }
 
+foreach ($pf in $profiles) {
+    $pf | Add-Member -NotePropertyName Path -NotePropertyValue (Join-Path $targetRoot $pf.CmdName)
+    $pf | Add-Member -NotePropertyName State -NotePropertyValue 'create'
+    if (Test-Path -LiteralPath $pf.Path) {
+        $cur = Get-Content -LiteralPath $pf.Path -Raw
+        if ($cur -eq $pf.Cmd) { $pf.State = 'already there (identical)' }
+        elseif ($cur -match 'Hari Apps\\Launcher\\Launcher\.ps1') { $pf.State = 'refresh (an older copy of ours)' }
+        else { throw "$($pf.Path) already exists with different content; refusing to overwrite it" }
+    }
+}
 $aiDocPath = Join-Path $targetRoot $aiDocName
 $aiDocState = 'skip (INSTALL-WITH-AI.md not found in the package)'
 if ($aiDoc) {
@@ -217,11 +246,14 @@ if ($aiDoc) {
 'Planned tree (additive only; nothing existing is touched):'
 "  $rootCmdName   [$rootCmdState]"
 "  $aiDocName   [$aiDocState]"
+foreach ($pf in $profiles) { "  $($pf.CmdName)   [$($pf.State)]  (only for PC $($pf.Computer))" }
 "  $folderName\"
 $all = @($copies | ForEach-Object { $_.Rel }) + @($guideFiles | ForEach-Object { $_.Rel }) + 'manifest.json', 'Windows\SHA256SUMS.txt', 'Mac\README.txt', 'desktop.ini'
+if ($hariBuild) { $all += ($hariFolder + '\README.txt') }
+foreach ($pf in $profiles) { $all += ('profiles\' + $pf.File) }
 $all | Sort-Object | ForEach-Object { '    ' + $_ }
 if ($IncludeHariBuild -and -not $hariBuild) { '  (note) -IncludeHariBuild given but no HariAI-Hari-Setup-<ver>.exe found' }
-elseif ($hariBuild) { "  (note) Hari's own HariAI build $($hariBuild.File.Name) is included in Windows\ (the launcher does not install it)" }
+elseif ($hariBuild) { "  (note) Hari's own HariAI build $($hariBuild.File.Name) is kept in $folderName\$hariFolder\ with a README (the launcher, manifest and SHA256SUMS never mention it)" }
 elseif (@($HariAiDist | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Filter 'HariAI-Hari-Setup-*.exe' -ErrorAction SilentlyContinue }).Count) { '  (note) HariAI-Hari-Setup-* found and left OFF the stick (pass -IncludeHariBuild to copy it)' }
 foreach ($a in $apps) { if (-not $a.build) { "  (note) no $($a.name) installer found yet: it is listed as 'not on this stick yet'" } }
 if ($DryRun) { ''; 'DRY RUN: nothing was written.'; return }
@@ -243,6 +275,8 @@ New-Item -ItemType Directory -Path (Join-Path $home_ 'Windows'), (Join-Path $hom
 Save-Text (Join-Path $home_ 'manifest.json') $manifestJson
 Save-Text (Join-Path $home_ 'Windows\SHA256SUMS.txt') (($sumLines -join "`r`n") + "`r`n")
 Save-Text (Join-Path $home_ 'Mac\README.txt') $macReadme
+if ($hariBuild) { Save-Text (Join-Path $home_ ($hariFolder + '\README.txt')) $hariReadme }
+foreach ($pf in $profiles) { Save-Text (Join-Path $home_ ('profiles\' + $pf.File)) $pf.Json; if ($pf.State -ne 'already there (identical)') { Save-Text $pf.Path $pf.Cmd } }
 if (Test-Path -LiteralPath (Join-Path $home_ 'hari-apps.ico')) {
     Save-Text (Join-Path $home_ 'desktop.ini') $desktopIni
     try { & attrib.exe +s +h (Join-Path $home_ 'desktop.ini') | Out-Null; & attrib.exe +s $home_ | Out-Null } catch { }
