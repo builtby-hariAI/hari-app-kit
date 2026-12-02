@@ -700,18 +700,24 @@ function Test-HariSensorSwitchSupported([string]$Exe) {
 
 # Runs "<PC Manager.exe> --setup-sensors" and waits (default 3 minutes). The app runs its own trusted elevation flow, so the human
 # sees ONE Windows approval prompt and clicks Yes; the launcher never elevates and never touches that prompt.
-# Exit 0 = on. 1223 (ERROR_CANCELLED) = the person said No to Windows. Anything else = failed. Too slow = killed and failed.
+# Exit 0 = on. 1223 (ERROR_CANCELLED) or 2 (older PC Manager builds) = the person said No to Windows. Anything else = failed. Too slow = killed and failed.
 function Invoke-HariSensorSetup {
     param([Parameter(Mandatory)][string]$Exe, [int]$TimeoutSec = 180, [scriptblock]$Pump = { }, [switch]$Hidden)   # -Hidden: tests only (a stub console script must not flash a window)
     $sp = @{ FilePath = $Exe; ArgumentList = '--setup-sensors'; WorkingDirectory = (Split-Path -Parent $Exe); PassThru = $true }
     if ($Hidden) { $sp.WindowStyle = 'Hidden' }
     $p = Start-Process @sp
+    $null = $p.Handle   # Windows PowerShell 5.1: without a cached handle ExitCode stays empty after the process ends
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     while (-not $p.HasExited) {
-        if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) { try { $p.Kill() } catch { }; return [pscustomobject]@{ Outcome = 'timeout'; ExitCode = $null } }
+        if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
+            # kill the whole tree (the app may have started the elevated step), so a late "Yes" on the Windows prompt cannot install anything afterwards
+            try { & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /T /F /PID $p.Id *> $null } catch { }
+            try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+            return [pscustomobject]@{ Outcome = 'timeout'; ExitCode = $null }
+        }
         & $Pump; Start-Sleep -Milliseconds 200
     }
-    $out = switch ($p.ExitCode) { 0 { 'on' } 1223 { 'declined' } default { 'failed' } }
+    $out = switch ($p.ExitCode) { 0 { 'on' } { $_ -eq 1223 -or $_ -eq 2 } { 'declined' } default { 'failed' } }
     [pscustomobject]@{ Outcome = $out; ExitCode = $p.ExitCode }
 }
 
@@ -727,6 +733,7 @@ function Invoke-HariDesktopCenter {
         $out = [IO.Path]::GetTempFileName()
         try {
             $p = Start-Process -FilePath $ps -ArgumentList '-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ScriptPath`"", '-Names', "`"$($Names -join ',')`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput $out
+            $null = $p.Handle   # Windows PowerShell 5.1: without a cached handle ExitCode stays empty after WaitForExit
             if (-not $p.WaitForExit($TimeoutSec * 1000)) { try { $p.Kill() } catch { }; $res.Detail = 'timed out'; return $res }
             $txt = ((Get-Content -LiteralPath $out -ErrorAction SilentlyContinue) -join ' ')
             if ($p.ExitCode -eq 0) { $res.Ok = $true; $res.Detail = 'centered' } elseif ($p.ExitCode -eq 3) { $res.Detail = 'the desktop shortcuts were not found' } else { $res.Detail = "exit $($p.ExitCode) $txt" }
@@ -767,7 +774,7 @@ function Invoke-HariPostInstall {
                 switch ($s.Outcome) {
                     'on'       { [void]$lines.Add('sensors: on'); $r.Sensors = 'on' }
                     'declined' { [void]$lines.Add('sensors: skipped (the Windows approval was declined; PC Manager works without it)'); $r.Sensors = 'skipped' }
-                    'timeout'  { [void]$lines.Add('sensors: failed (no answer after 3 minutes)'); $r.Sensors = 'failed' }
+                    'timeout'  { [void]$lines.Add('sensors: failed (timed out after 3 minutes; the set-up was stopped)'); $r.Sensors = 'failed' }
                     default    { [void]$lines.Add("sensors: failed (exit $($s.ExitCode)); PC Manager works without it"); $r.Sensors = 'failed' }
                 }
             }

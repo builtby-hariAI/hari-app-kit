@@ -601,7 +601,7 @@ if ($node) {
     $r = PostRun @{ SensorRunner = { param($e) [pscustomobject]@{ Outcome = 'failed'; ExitCode = 5 } } }
     Check 'sensors: failed is reported as failed' ($r.Sensors -eq 'failed' -and ($r.Lines -join '|') -match 'sensors: failed \(exit 5\)')
     $r = PostRun @{ SensorRunner = { param($e) [pscustomobject]@{ Outcome = 'timeout'; ExitCode = $null } } }
-    Check 'sensors: timeout is reported as failed' ($r.Sensors -eq 'failed' -and ($r.Lines -join '|') -match 'no answer')
+    Check 'sensors: timeout is reported as failed' ($r.Sensors -eq 'failed' -and ($r.Lines -join '|') -match 'timed out')
     $r = PostRun @{ SensorRunner = { param($e) throw 'boom' } }
     Check 'sensors: a throwing runner is failed, the rest still runs' ($r.Sensors -eq 'failed' -and $r.Opened.Count -eq 2)
     $r = PostRun -NoS
@@ -646,15 +646,26 @@ if ($node) {
 
 # real process test of the sensor runner: stub .cmd exit codes (hidden window, no console flash)
 $stubDir = Join-Path $tmp 'sensorstub'; New-Item -ItemType Directory -Path $stubDir | Out-Null
-foreach ($pair in @(@('ok', 0, 'on'), @('no', 1223, 'declined'), @('bad', 5, 'failed'))) {
+foreach ($pair in @(@('ok', 0, 'on'), @('no', 1223, 'declined'), @('old', 2, 'declined'), @('bad', 5, 'failed'))) {
     $f = Join-Path $stubDir ($pair[0] + '.cmd'); Set-Content -LiteralPath $f -Value "@echo off`r`necho %* > `"$stubDir\$($pair[0]).args`"`r`nexit /b $($pair[1])" -Encoding ASCII
 }
 Check 'sensor runner: source starts the exe with --setup-sensors and waits (3 minute default)' ((Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match "'--setup-sensors'" -and (Get-Content (Join-Path $usb 'launcher\HariApps.Core.ps1') -Raw) -match 'TimeoutSec = 180')
 $sr = @{}
-foreach ($k in 'ok', 'no', 'bad') { $sr[$k] = Invoke-HariSensorSetup -Exe (Join-Path $stubDir "$k.cmd") -TimeoutSec 60 -Hidden }
-Check 'sensor runner: exit 0 = on, 1223 = declined, other = failed' ($sr.ok.Outcome -eq 'on' -and $sr.no.Outcome -eq 'declined' -and $sr.bad.Outcome -eq 'failed' -and (Get-Content (Join-Path $stubDir 'ok.args') -Raw) -match '--setup-sensors')
+foreach ($k in 'ok', 'no', 'old', 'bad') { $sr[$k] = Invoke-HariSensorSetup -Exe (Join-Path $stubDir "$k.cmd") -TimeoutSec 60 -Hidden }
+Check 'sensor runner: exit 0 = on, 1223 and 2 (older builds) = declined, other = failed' ($sr.ok.Outcome -eq 'on' -and $sr.no.Outcome -eq 'declined' -and $sr.old.Outcome -eq 'declined' -and $sr.bad.Outcome -eq 'failed' -and (Get-Content (Join-Path $stubDir 'ok.args') -Raw) -match '--setup-sensors')
 $slow = Join-Path $stubDir 'slow.cmd'; Set-Content -LiteralPath $slow -Value "@echo off`r`nping -n 12 127.0.0.1 >nul" -Encoding ASCII
 Check 'sensor runner: too slow -> timeout (process killed)' ((Invoke-HariSensorSetup -Exe $slow -TimeoutSec 1 -Hidden).Outcome -eq 'timeout')
+# the whole tree dies on a timeout (a late Yes on the Windows prompt must not install anything): the stub's child (a marked ping) is gone too
+$tree = Join-Path $stubDir 'tree.cmd'; Set-Content -LiteralPath $tree -Value "@echo off`r`nping -n 47 127.0.0.1 >nul" -Encoding ASCII
+$tr = Invoke-HariSensorSetup -Exe $tree -TimeoutSec 2 -Hidden
+Start-Sleep -Milliseconds 800
+$left = @(Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object { $_.CommandLine -match 'ping -n 47 ' })
+$left | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Check 'sensor runner: on timeout the whole process tree is killed, not just the app' ($tr.Outcome -eq 'timeout' -and $left.Count -eq 0)
+# desktop centring: the exit code of the child process comes through on Windows PowerShell 5.1 (Start-Process -PassThru leaves it empty without a cached handle)
+$dc = @{}
+foreach ($n in 0, 3, 5) { $f = Join-Path $stubDir "dc$n.ps1"; Set-Content -LiteralPath $f -Value "param([string]`$Names)`r`nexit $n" -Encoding ASCII; $dc[$n] = Invoke-HariDesktopCenter -ScriptPath $f -TimeoutSec 30 }
+Check 'desktop centre: exit 0 = ok, 3 = shortcuts not found, other = exit N (the code is not lost)' ($dc[0].Ok -and $dc[0].Detail -eq 'centered' -and -not $dc[3].Ok -and $dc[3].Detail -match 'not found' -and -not $dc[5].Ok -and $dc[5].Detail -match '^exit 5')
 
 # switch probe (older builds have no --setup-sensors)
 $pdir = Join-Path $tmp 'probe\PCM'; New-Item -ItemType Directory -Path (Join-Path $pdir 'resources') -Force | Out-Null
